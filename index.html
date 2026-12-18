@@ -410,10 +410,10 @@ function emptyState(){
  </section>`;
 }
 function aRow(a){const l=evalA(a).out.at(-1);
- return `<tr class="pick${a.id===cur.aid?' on':''}" data-act="sel" data-id="${esc(a.id)}" tabindex="0"><td><b>${esc(a.name)}</b><div class="sub">${esc([a.unit,a.lot&&'Lot '+a.lot].filter(Boolean).join(' · '))}</div></td><td>${esc(CHARTS[a.chart]?.[0]||'')}</td><td class="num">${esc(a.n)}</td><td>${l?pill(l.st,l.hit):'<span class="pill">Ingen kørsler</span>'}</td></tr>`}
+ return `<tr class="pick${a.id===cur.aid?' on':''}" data-act="sel" data-id="${esc(a.id)}" tabindex="0"><td><b>${esc(a.name)}</b><div class="sub">${esc([a.unit,a.lot&&'Lot '+a.lot].filter(Boolean).join(' · '))}</div>${gOf(a)?'':`<button class="btn sm" style="margin-top:6px" data-act="amove" data-id="${esc(a.id)}">${FOLDER}Flyt til mappe</button>`}</td><td>${esc(CHARTS[a.chart]?.[0]||'')}</td><td class="num">${esc(a.n)}</td><td>${l?pill(l.st,l.hit):'<span class="pill">Ingen kørsler</span>'}</td></tr>`}
 function fRow(g,list){
  const id=g?g.id:'',open=!cur.shut[id],nm=g?g.name:'Uden mappe';
- return `<tr class="fold"><td colspan="2"><button class="tw" data-act="gtog" data-id="${esc(id)}" aria-expanded="${open}">${CHEV}${FOLDER}<span>${esc(nm)}</span><span class="sub">(${list.length})</span></button></td><td colspan="2"><div class="fa">${g?`<button class="btn sm" data-act="add" data-g="${esc(id)}">+ Analyt</button><button class="ico" data-act="gren" data-id="${esc(id)}" title="Omdøb mappe" aria-label="Omdøb mappen ${esc(nm)}">${PEN}</button><button class="ico" data-act="gdel" data-id="${esc(id)}" title="Slet mappe" aria-label="Slet mappen ${esc(nm)}">${BIN}</button>`:'<span class="sub">Flyt dem til en mappe i feltet Mappe</span>'}</div></td></tr>`
+ return `<tr class="fold"><td colspan="2"><button class="tw" data-act="gtog" data-id="${esc(id)}" aria-expanded="${open}">${CHEV}${FOLDER}<span>${esc(nm)}</span><span class="sub">(${list.length})</span></button></td><td colspan="2"><div class="fa">${g?`<button class="btn sm" data-act="add" data-g="${esc(id)}">+ Analyt</button><button class="ico" data-act="gren" data-id="${esc(id)}" title="Omdøb mappe" aria-label="Omdøb mappen ${esc(nm)}">${PEN}</button><button class="ico" data-act="gdel" data-id="${esc(id)}" title="Slet mappe" aria-label="Slet mappen ${esc(nm)}">${BIN}</button>`:'<span class="sub">Analytter, der endnu ikke ligger i en mappe</span>'}</div></td></tr>`
  +(open?(list.length?list.map(aRow).join(''):`<tr class="fempty"><td colspan="4">Ingen analytter endnu – tryk på <b>+ Analyt</b>.</td></tr>`):'');
 }
 function alist(){
@@ -444,6 +444,26 @@ function groupSave(){
  else{const g={id:uid(),name,order:Date.now()};put('groups',g);delete cur.shut[g.id]}
  closeDlg();render();
 }
+function moveDlg(aid,fresh_){
+ const a=S.analytes[aid];if(!a)return;if(readOnly)return toast('Du har kun læseadgang.');
+ const G=groups().filter(g=>g.id!==gOf(a)),nw=fresh_||!G.length;
+ openDlg(`<div class="dh">Flyt ${esc(a.name)} til mappe</div>
+ <form class="db" id="mform" data-id="${esc(aid)}"><fieldset><legend>Vælg laboratoriets mappe</legend>
+  ${G.map((g,i)=>`<label class="row"><input type="radio" name="mg" value="${esc(g.id)}"${!nw&&i===0?' checked':''}>${FOLDER}${esc(g.name)}</label>`).join('')}
+  <label class="row"><input type="radio" name="mg" value="__new"${nw?' checked':''}>Ny mappe:<input id="m-new" placeholder="fx Porfyri" autocomplete="off" maxlength="60" style="flex:1"></label>
+ </fieldset><p id="m-err" class="hint" style="color:var(--rej)"></p></form>
+ <div class="df"><button class="btn" data-act="close">Annullér</button><button class="btn pri" data-act="msave">Flyt</button></div>`);
+ if(nw)setTimeout(()=>$('#m-new')?.focus(),30);
+}
+function moveSave(){
+ const f=$('#mform');if(!f)return;const a=S.analytes[f.dataset.id];if(!a)return closeDlg();
+ const v=$('#mform input[name=mg]:checked')?.value;let gid=v;
+ if(!v){$('#m-err').textContent='Vælg en mappe.';return}
+ if(v==='__new'){const name=$('#m-new').value.trim();if(!name){$('#m-err').textContent='Skriv navnet på den nye mappe.';$('#m-new').focus();return}
+  const ex=groups().find(g=>g.name.toLowerCase()===name.toLowerCase());
+  if(ex)gid=ex.id;else{const g={id:uid(),name,order:Date.now()};put('groups',g);gid=g.id}}
+ put('analytes',{...a,grp:gid});delete cur.shut[gid];cur.aid=a.id;closeDlg();toast(`${a.name} er flyttet til ${gName(gid)}.`);render();
+}
 function migrateGroups(){
  if(migrateGroups.done||!ready()||!COLS.every(c=>fresh[c])||readOnly)return;migrateGroups.done=true;
  if(groups().length)return;const names=String(set_().instr||'').split(',').map(s=>s.trim()).filter(Boolean);
@@ -454,7 +474,7 @@ function editor(a){
  const rr=RULES.map(([k,d])=>{const r=a.rules?.[k]||{on:false,act:'warn'};return `<tr><td><input class="sw" type="checkbox" data-f="ron" data-k="${k}" ${r.on?'checked':''} aria-label="${k} til"></td><td><b>${k}</b></td><td class="sub" style="color:var(--ink)">${d}</td><td><select data-f="ract" data-k="${k}" aria-label="Handling for ${k}" ${r.on?'':'disabled'}><option value="warn"${r.act==='warn'?' selected':''}>Advarsel</option><option value="rej"${r.act==='rej'?' selected':''}>Afvis</option></select></td></tr>`}).join('');
  return `<div class="row" style="justify-content:space-between"><h2 style="font-size:18px" id="edname">${esc(a.name)}</h2><span class="hint">Arknavn i Excel: <b style="color:var(--ink)" id="edsheet">${esc(sheetName(a))}</b></span></div>
  <div class="g4">
-  <label class="f span2">Mappe (laboratorium)<select id="f-grp" data-f="grp">${gOf(a)?'':'<option value="" selected>Uden mappe – vælg en</option>'}${groups().map(g=>`<option value="${esc(g.id)}"${g.id===gOf(a)?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label>
+  <label class="f span2">Mappe (laboratorium)<select id="f-grp" data-f="grp">${gOf(a)?'':'<option value="" selected>Uden mappe – vælg en</option>'}${groups().map(g=>`<option value="${esc(g.id)}"${g.id===gOf(a)?' selected':''}>${esc(g.name)}</option>`).join('')}<option value="__new">+ Ny mappe…</option></select></label>
  </div>
  <div class="g4">
   <label class="f span2">Analytnavn<input id="f-name" data-f="name" value="${esc(a.name)}"></label>
@@ -507,7 +527,7 @@ function setField(t){
  else if(f==='calcN'){const v=parseInt(t.value,10);if(v>=2)a.calcN=v}
  else if(f==='n'||f==='dec'){a[f]=+t.value;full=true}
  else if(f==='chart'||f==='lim'){a[f]=t.value;full=true}
- else if(f==='grp'){a.grp=t.value;delete cur.shut[t.value];full=true}
+ else if(f==='grp'){if(t.value==='__new'){t.value=gOf(a);return moveDlg(a.id,true)}a.grp=t.value;delete cur.shut[t.value];full=true}
  else if(['zcol','rchart','each'].includes(f))a[f]=t.checked;
  else if(f==='ron'){a.rules[t.dataset.k].on=t.checked;a.profile='custom';full=true}
  else if(f==='ract'){a.rules[t.dataset.k].act=t.value;a.profile='custom'}
@@ -1099,6 +1119,8 @@ document.addEventListener('click',e=>{
  if(act==='gnew'){if(readOnly)return toast('Du har kun læseadgang.');return groupDlg(null)}
  if(act==='gren')return groupDlg(id);
  if(act==='gsave')return groupSave();
+ if(act==='amove')return moveDlg(id);
+ if(act==='msave')return moveSave();
  if(act==='gtog'){if(cur.shut[id])delete cur.shut[id];else cur.shut[id]=true;$('#alist').innerHTML=alist();return}
  if(act==='gdel'){const g=S.groups[id];if(!g)return;const n=inGroup(id).length;
   if(n)return confirmDlg('Mappen er ikke tom',`<p>${esc(g.name)} indeholder ${n} ${n===1?'analyt':'analytter'}. Flyt eller slet dem først (feltet <b>Mappe</b> på hver analyt), og slet derefter mappen.</p>`,'OK',()=>{});
@@ -1123,7 +1145,8 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.pick,.acard')){e.preventDefault();e.target.click()}});
 dlg.addEventListener('close',()=>{dlg.innerHTML=''});
-dlg.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='gform')groupSave()});
+dlg.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='gform')groupSave();if(e.target.id==='mform')moveSave()});
+dlg.addEventListener('focusin',e=>{if(e.target.id==='m-new'){const r=$('#mform input[value="__new"]');if(r)r.checked=true}});
 dlg.addEventListener('change',e=>{const t=e.target;
  if(t.name==='xg')$$('#xform input[name=xa]').filter(c=>c.dataset.g===t.dataset.g).forEach(c=>c.checked=t.checked);
  if(t.name==='xa'||t.name==='xg'){xCount();$('#x-err').textContent=''}});
