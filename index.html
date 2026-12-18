@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QC Chart Builder</title>
+<meta name="claude:search" content="Et program til laboratoriets interne kvalitetskontrol (QC): opsæt analytter med korttype, bestemmelser pr. kørsel, kontrolgrænser og Westgard-regler, indtast dagens kørsel, og se Levey-Jennings- og range-kort med farvede regelbrud. Regelbrud registreres i en QC-log, instrumentfiler kan importeres, og alt kan gemmes som Excel-projektmappe med kort. Ligner et Windows 11-program med sidemenu, tabeller og kontrolkort.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#EEF1F4,#161718);--pane:light-dark(#FAFAFA,#1f2021);--card:light-dark(#fff,#28292b);--ink:light-dark(#1B1B1B,#EDEDED);--mut:light-dark(#5C5C5C,#A9ABAE);
+--line:light-dark(#E0E0E0,#3a3b3e);--line2:light-dark(#EDEDED,#323336);--acc:light-dark(#0F6CBD,#5AA9EA);--acc-ink:light-dark(#fff,#0b1a26);--acc-bg:light-dark(#EBF3FC,#1b2f42);--sel:light-dark(#E4E6E8,#303236);
+--ok:light-dark(#1E6B34,#86d9a0);--ok-bg:light-dark(#E6F4EA,#1c3324);--warn:light-dark(#6B4E00,#f3d27a);--warn-bg:light-dark(#FFF4CE,#3a3115);--warn-m:#C69200;
+--rej:light-dark(#A4262C,#ff9da4);--rej-bg:light-dark(#FDE7E9,#45201f);--rej-m:#C4314B;--off-bg:light-dark(#F0F0F0,#333437);
+--xl:light-dark(#1F4E79,#9cc3e6);--xlh:light-dark(#1F4E79,#24476a);--in-bg:light-dark(#FFFBEA,#332d17);--in-bd:light-dark(#C9A82D,#9c8130);--grid:light-dark(#BDBDBD,#55575b);--axis:light-dark(#424242,#c9cbce)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+h1{margin:0;font-size:clamp(24px,3vw,30px);font-weight:600;letter-spacing:-.01em;line-height:1.15}
+h2{margin:0;font-size:16px;font-weight:600}
+p{margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}
+
+/* shell */
+.top{display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;margin-right:auto}
+.brand small{font-weight:400;color:var(--mut);font-size:13px}
+.sync{font-size:12px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+.sync.local i{background:var(--warn-m)}.sync.err i{background:var(--rej-m)}
+.wrap{display:flex;align-items:flex-start;min-height:calc(100vh - 58px)}
+nav{flex:0 0 232px;padding:14px 8px;display:flex;flex-direction:column;gap:2px;position:sticky;top:58px}
+nav a{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 12px;border-radius:5px;color:var(--ink);text-decoration:none;font-size:14px;position:relative;white-space:nowrap}
+nav a:hover{background:var(--sel)}
+nav a[aria-current=page]{background:var(--sel);font-weight:600}
+nav a[aria-current=page]::before{content:"";position:absolute;left:0;top:11px;width:3px;height:18px;border-radius:2px;background:var(--acc)}
+nav svg{flex:none}
+nav .badge{margin-left:auto;font-size:11px;font-weight:700;background:var(--rej-m);color:#fff;border-radius:9px;padding:0 6px;line-height:18px}
+.wb{margin:18px 4px 0;padding:12px;border-radius:6px;background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:3px}
+.wb b{color:var(--ink)}
+main{flex:1;min-height:calc(100vh - 58px);background:var(--pane);border-left:1px solid var(--line);padding:24px 28px 48px;display:flex;flex-direction:column;gap:20px}
+@media(max-width:900px){
+ .wrap{flex-direction:column}
+ nav{position:static;flex:none;width:100%;flex-direction:row;overflow-x:auto;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--card)}
+ nav a{flex:none}
+ .wb{display:none}
+ main{border-left:0;padding:18px 14px 40px;width:100%}
+}
+
+/* parts */
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.head p{color:var(--mut);font-size:14px;margin-top:4px;max-width:70ch}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{min-height:34px;padding:0 14px;border:1px solid var(--line);border-bottom-color:light-dark(#C4C4C4,#4a4b4f);border-radius:5px;background:var(--card);display:inline-flex;align-items:center;gap:8px;font-size:14px;white-space:nowrap}
+.btn:hover{background:var(--sel)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.dang{color:var(--rej);border-color:var(--rej-m)}
+.btn.sm{min-height:28px;padding:0 10px;font-size:13px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.link{background:none;border:0;color:var(--acc);padding:0;text-decoration:underline;font-size:inherit}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ch span{font-size:12px;color:var(--mut)}
+.split{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.split>.list{flex:1 1 360px;overflow:hidden}
+.split>.ed{flex:1.6 1 520px;padding:20px;display:flex;flex-direction:column;gap:22px}
+
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--mut);font-size:12px;padding:8px 10px;border-bottom:1px solid var(--line);background:light-dark(#FAFAFA,#222325);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{font-size:12px;font-weight:400;color:var(--mut)}
+tr.pick{cursor:pointer}
+tr.pick:hover td{background:light-dark(#F5F7F9,#2d2f31)}
+tr.on td{background:var(--acc-bg)}
+tr.on td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+
+.pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--off-bg);color:var(--mut)}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.rej{background:var(--rej-bg);color:var(--rej)}
+tr.r-warn td{background:var(--warn-bg)}
+tr.r-rej td{background:var(--rej-bg)}
+.zc.warn{color:var(--warn);font-weight:700}.zc.rej{color:var(--rej);font-weight:700}
+
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}
+input[type=text],input[type=date],input[type=time],input:not([type]),select,textarea{font-size:14px;border:1px solid var(--line);border-bottom-color:light-dark(#616161,#8a8c90);border-radius:4px;background:var(--card);padding:0 10px;min-height:34px;color:var(--ink);width:100%}
+textarea{padding:8px 10px;min-height:80px;resize:vertical}
+input[type=radio],input[type=checkbox]{accent-color:var(--acc);margin:0;width:16px;height:16px;flex:none}
+.sw{appearance:none;-webkit-appearance:none;width:40px!important;height:20px!important;border-radius:10px;border:1px solid light-dark(#616161,#9a9ca0);background:var(--card);position:relative;cursor:pointer}
+.sw::after{content:"";position:absolute;top:3px;left:4px;width:12px;height:12px;border-radius:50%;background:light-dark(#616161,#bbb);transition:left .15s}
+.sw:checked{background:var(--acc);border-color:var(--acc)}
+.sw:checked::after{left:23px;background:var(--acc-ink)}
+@media(prefers-reduced-motion:reduce){.sw::after{transition:none}}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.span2{grid-column:span 2}
+.sec{display:flex;flex-direction:column;gap:10px}
+.sec>b,legend{font-size:14px;font-weight:600;padding:0}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.opt{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;cursor:pointer;font-size:13px}
+.opt>span:first-child{display:flex;align-items:center;gap:8px;font-weight:600}
+.opt small{font-size:12px;color:var(--mut)}
+.opt:has(input:checked){border:2px solid var(--acc);background:var(--acc-bg);padding:9px 11px}
+.row{display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap}
+.tog{display:flex;align-items:center;gap:10px;font-size:13px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.box{border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.hint{font-size:12px;color:var(--mut)}
+.note{padding:10px 14px;border-radius:6px;background:var(--acc-bg);font-size:13px}
+.note.warn{background:var(--warn-bg);color:var(--warn)}
+.note.rej{background:var(--rej-bg);color:var(--rej)}
+.empty{padding:28px 16px;text-align:center;color:var(--mut)}
+@media(max-width:700px){.g4,.opts{grid-template-columns:repeat(2,minmax(0,1fr))}.g2,.g3{grid-template-columns:minmax(0,1fr)}
+ input[type=text],input[type=date],input[type=time],input:not([type]),select,textarea{font-size:16px}}
+
+/* excel-like */
+.xl{--hd:var(--xlh)}
+.xl h1{color:var(--xl);font-weight:700;font-size:clamp(22px,2.6vw,26px)}
+.kvs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:800px){.kvs{grid-template-columns:minmax(0,1fr)}}
+.kv{font-size:13px}
+.kv th{font-weight:400;color:var(--mut);background:light-dark(#F2F2F2,#2c2d30);border:1px solid var(--line);border-top:0;width:52%;white-space:normal;font-size:13px;padding:6px 8px}
+.kv td{border:1px solid var(--line);border-left:0;border-top:0;font-weight:700;font-variant-numeric:tabular-nums;padding:6px 8px}
+.kv tr:first-child th,.kv tr:first-child td{border-top:1px solid var(--line)}
+.kv td.y{background:var(--in-bg)}
+.dt th{background:var(--hd);color:#fff;border-right:1px solid light-dark(#3A6A96,#355b80);font-weight:700}
+.dt td{border-right:1px solid var(--line2)}
+.sheets{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);padding-bottom:0}
+.sheets button{border:0;background:none;padding:8px 14px;font-size:13px;white-space:nowrap;border-bottom:3px solid transparent;color:var(--ink)}
+.sheets button[aria-pressed=true]{font-weight:700;color:light-dark(#1E6B42,#86d9a0);border-bottom-color:light-dark(#1E6B42,#86d9a0);background:var(--card)}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px 10px;display:flex;flex-direction:column;gap:8px}
+figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;font-size:15px;font-weight:700;color:var(--xl)}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mut);font-weight:400}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.cbox{width:100%;min-height:120px}
+.chart{display:block;max-width:100%;height:auto}
+.chart text{font:11px "Segoe UI",Inter,system-ui,sans-serif;fill:var(--mut)}
+.z-warn{fill:light-dark(#FFF8E1,#2f2a16)}.z-rej{fill:light-dark(#FDECEE,#3a1d1f)}
+.l0{stroke:var(--axis);stroke-width:1.2}.l1{stroke:var(--grid);stroke-dasharray:3 4}.l2{stroke:var(--warn-m);stroke-dasharray:6 4}.l3{stroke:var(--rej-m)}
+.pl{fill:none;stroke:var(--acc);stroke-width:2}.pt{fill:var(--acc);stroke:var(--card);stroke-width:1.5}
+.pe{fill:var(--card);stroke:#8A8A8A;stroke-width:1.2}
+.pw{fill:var(--warn-m);stroke:var(--card);stroke-width:1.5}.pr{fill:var(--rej-m);stroke:var(--card);stroke-width:1.5}
+.sl{fill:none;stroke:light-dark(#5B5B5B,#b5b7ba);stroke-width:1.6}.sp{fill:light-dark(#5B5B5B,#b5b7ba);stroke:var(--card);stroke-width:1.2}
+.spr{fill:var(--rej-m);stroke:var(--card)}
+
+/* input sheet */
+.cell{font-weight:700;text-align:right;background:var(--in-bg)!important;border:1px solid var(--in-bd)!important;border-radius:3px!important;min-height:32px!important;padding:0 8px!important;font-variant-numeric:tabular-nums;width:100%;min-width:70px}
+.cell.l{text-align:left}
+.off{display:flex;align-items:center;justify-content:center;min-height:30px;background:repeating-linear-gradient(135deg,light-dark(#F2F2F2,#2a2b2d) 0 6px,light-dark(#E8E8E8,#313235) 6px 12px);color:var(--mut);font-size:12px;border-radius:3px;white-space:nowrap;padding:0 6px}
+.it td{padding:5px 6px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
+.steps div{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 14px;font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+.steps b{color:var(--xl);font-size:12px}
+
+/* overview */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.kpi b{font-size:30px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.ok b{color:var(--ok)}.kpi.warn b{color:var(--warn)}.kpi.rej b{color:var(--rej)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:14px}
+.acard{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;cursor:pointer;text-align:left}
+.acard:hover{border-color:var(--acc)}
+.acard .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.acard .t b{font-size:15px}
+.acard .m{display:flex;gap:16px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.acard .m strong{color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* import */
+.src{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.src{grid-template-columns:minmax(0,1fr)}}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:var(--card)}
+.drop.over{border-color:var(--acc);background:var(--acc-bg)}
+.mono{font-family:Consolas,ui-monospace,monospace;font-size:12px}
+
+/* dialog */
+dialog{border:1px solid var(--line);border-radius:10px;padding:0;background:var(--card);color:var(--ink);width:min(620px,calc(100vw - 24px));box-shadow:0 16px 48px rgba(0,0,0,.28)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.dh{padding:14px 18px;display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;border-bottom:1px solid var(--line)}
+.dh.warn{background:var(--warn-bg);color:var(--warn)}.dh.rej{background:var(--rej-bg);color:var(--rej)}
+.dh small{margin-left:auto;font-weight:400;font-size:12px}
+.db{padding:16px 18px;display:flex;flex-direction:column;gap:14px;max-height:70vh;overflow:auto}
+.df{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;background:light-dark(#FAFAFA,#222325);border-radius:0 0 10px 10px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.facts div{background:light-dark(#F5F5F5,#303134);border-radius:6px;padding:8px 10px;display:flex;flex-direction:column;font-size:12px;color:var(--mut)}
+.facts b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+@media(max-width:560px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:light-dark(#1B1B1B,#EDEDED);color:light-dark(#fff,#111);padding:10px 16px;border-radius:6px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:calc(100vw - 32px)}
+#toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line2)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-8.5em;white-space:normal;color:var(--mut);font-size:12px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+ <div class="brand">
+  <svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="#0F6CBD"/><polyline points="3.5,10 6,7 8.5,9 12.5,4.5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <span>QC Chart Builder <small id="labname">— Klinisk biokemi QC</small></span>
+ </div>
+ <span class="sync" id="sync"><i></i><span>Indlæser…</span></span>
+ <claude-share></claude-share>
+ <button class="btn pri" type="button" data-act="excel">
+  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M7 7l6 6M13 7l-6 6"/></svg>Generér Excel</button>
+</header>
+<div class="wrap">
+ <nav id="nav" aria-label="Hovedmenu"></nav>
+ <main id="main"><p class="empty">Indlæser QC-data…</p></main>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+/* ---------- helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const p2=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+const nowT=()=>{const d=new Date();return p2(d.getHours())+':'+p2(d.getMinutes())};
+const dDK=s=>{if(!s)return'';const m=String(s).match(/^(\d{4})-(\d\d)-(\d\d)/);return m?`${m[3]}-${m[2]}-${m[1]}`:String(s)};
+const num=v=>{if(v==null)return NaN;if(typeof v==='number')return v;let s=String(v).trim().replace(/\s/g,'').replace(/[−–]/g,'-');if(!s)return NaN;if(s.includes(','))s=s.replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)?Number(s):NaN};
+const fmt=(x,d=2)=>(x==null||!isFinite(x))?'':x.toFixed(d).replace('.',',').replace(/^-/,'−');
+const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:NaN;
+const sdv=a=>{if(a.length<2)return NaN;const m=avg(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))};
+const stable=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((r,x)=>(r[x]=v[x],r),{}):v);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const fin=v=>v.filter(x=>typeof x==='number'&&isFinite(x));
+
+/* ---------- domain ---------- */
+const RULES=[['1-2s','1 resultat uden for ±2 SD'],['1-3s','1 resultat uden for ±3 SD'],['2-2s','2 i træk uden for samme ±2 SD'],['R-4s','Bestemmelser i samme kørsel afviger mere end 4 SD'],['4-1s','4 i træk uden for samme ±1 SD'],['10x','10 i træk på samme side af middelværdien']];
+const PROFILES={
+ westgard:['Westgard – klinisk biokemi',{'1-2s':'warn','1-3s':'rej','2-2s':'rej','R-4s':'rej','4-1s':'warn'}],
+ basis:['Basis (1-2s / 1-3s)',{'1-2s':'warn','1-3s':'rej'}],
+ food:['Fødevare-/miljølaboratorium',{'1-2s':'warn','1-3s':'rej','2-2s':'warn','10x':'warn'}],
+ strict:['Westgard multiregel – alle afviser',{'1-2s':'warn','1-3s':'rej','2-2s':'rej','R-4s':'rej','4-1s':'rej','10x':'rej'}]
+};
+const profRules=p=>Object.fromEntries(RULES.map(([k])=>{const a=PROFILES[p]?.[1][k];return[k,{on:!!a,act:a||(k==='1-2s'||k==='4-1s'||k==='10x'?'warn':'rej')}]}));
+const CHARTS={LJ:['Levey-Jennings','Fast middelværdi ± 1/2/3 SD'],IMR:['I – MR','Enkeltværdier + glidende range'],XR:['X̄ – R','Middelværdi af bestemmelser + range'],XS:['X̄ – S','Middelværdi + SD, 4+ bestemmelser']};
+const D4={2:3.267,3:2.574,4:2.282,5:2.114,6:2.004,7:1.924,8:1.864,9:1.816,10:1.777};
+const B4={2:3.267,3:2.568,4:2.266,5:2.089,6:1.970,7:1.882,8:1.815,9:1.761,10:1.716};
+const ST={ok:'I kontrol',warn:'Advarsel',rej:'Afvist',none:'Ingen grænser'};
+const ACTIONS=['Ingen – resultat godkendt med bemærkning','Kontrol kørt igen','Rekalibreret','Nyt reagens / ny lot','Ny kontrolflaske åbnet','Vedligehold / service','Andet (se kommentar)'];
+
+const newAnalyte=()=>({id:uid(),name:'Ny analyt',unit:'',lot:'',dec:2,chart:'LJ',n:1,lim:'fixed',mean:null,sd:null,calcN:20,zcol:true,rchart:true,each:false,profile:'westgard',rules:profRules('westgard'),codes:'',order:Date.now()});
+const sheetName=a=>String(a.name||'Analyt').replace(/[\\\/\?\*\[\]:]/g,' ').replace(/\s*[–-]\s*/g,' ').replace(/\s+/g,' ').trim().slice(0,31)||'Analyt';
+
+/* ---------- state ---------- */
+const S={analytes:{},runs:{},log:{},settings:{}};
+const got={},fresh={};
+const COLS=['analytes','runs','log','settings'];
+let db=null,mode='loading',readOnly=false,pend=false;
+let cur={view:'analytter',aid:null,kid:null,logA:''};
+let inp={date:today(),time:nowT(),init:'',instr:'',vals:{},cmt:{}};
+let imp=null;
+const set_=()=>S.settings.main||{};
+const analytes=()=>Object.values(S.analytes).sort((a,b)=>(a.order||0)-(b.order||0));
+const runsOf=aid=>Object.values(S.runs).filter(r=>r.aid===aid).sort((a,b)=>a.no-b.no||(a.ts||0)-(b.ts||0));
+const vals=r=>fin((r.vals||[]).map(Number));
+
+/* ---------- evaluation ---------- */
+function limitsOf(a,runs){
+ if(a.lim==='calc'){const ms=fin(runs.slice(0,+a.calcN||20).map(r=>avg(vals(r))));if(ms.length<2)return null;const s=sdv(ms);return s>0?{m:avg(ms),s,calc:ms.length}:null}
+ const m=num(a.mean),s=num(a.sd);return isFinite(m)&&isFinite(s)&&s>0?{m,s}:null;
+}
+function evalRuns(a,runs){
+ const L=limitsOf(a,runs),out=[],R=a.rules||{},on=k=>R[k]&&R[k].on;
+ runs.forEach((r,i)=>{
+  const v=vals(r),mean=avg(v),rng=v.length>1?Math.max(...v)-Math.min(...v):null,s=v.length>1?sdv(v):null;
+  const z=L&&isFinite(mean)?(mean-L.m)/L.s:NaN;
+  const prev=out[i-1],mr=prev&&isFinite(prev.mean)&&isFinite(mean)?Math.abs(mean-prev.mean):null;
+  const hit=[];
+  if(L&&isFinite(z)){
+   const zs=out.slice(Math.max(0,i-9)).map(o=>o.z).concat(z);
+   const last=n=>zs.length>=n&&zs.slice(-n).every(isFinite)?zs.slice(-n):null;
+   if(on('1-3s')&&Math.abs(z)>3)hit.push('1-3s');
+   if(on('2-2s')){const l=last(2);if(l&&(l.every(x=>x>2)||l.every(x=>x<-2)))hit.push('2-2s')}
+   if(on('R-4s')&&rng!=null&&rng/L.s>4)hit.push('R-4s');
+   if(on('4-1s')){const l=last(4);if(l&&(l.every(x=>x>1)||l.every(x=>x<-1)))hit.push('4-1s')}
+   if(on('10x')){const l=last(10);if(l&&(l.every(x=>x>0)||l.every(x=>x<0)))hit.push('10x')}
+   if(on('1-2s')&&Math.abs(z)>2&&!hit.includes('1-3s'))hit.push('1-2s');
+  }
+  hit.sort((x,y)=>(R[y].act==='rej')-(R[x].act==='rej'));
+  let st=L&&isFinite(z)?'ok':'none';
+  hit.forEach(k=>{if(R[k].act==='rej')st='rej';else if(st!=='rej')st='warn'});
+  out.push({r,v,mean,rng,s,z,mr,hit,st});
+ });
+ return{L,out};
+}
+const evalA=a=>evalRuns(a,runsOf(a.id));
+function secData(a,ev){
+ const n=+a.n||1,o=ev.out;let lab,vs,f,sym,key;
+ if(a.chart==='XS'&&n>1){lab='SD mellem bestemmelser';vs=o.map(x=>x.s);f=B4[n]||1.716;sym='S̄';key='S'}
+ else if(n>1&&a.chart!=='IMR'){lab='Range mellem bestemmelser';vs=o.map(x=>x.rng);f=D4[n]||1.777;sym='R̄';key='Range'}
+ else{lab='Glidende range (MR)';vs=o.map(x=>x.mr);f=3.267;sym='MR̄';key='MR'}
+ const v=fin(vs),bar=v.length?avg(v):NaN;return{lab,vs,bar,ucl:f*bar,sym,f,key};
+}
+const pill=(st,hit)=>`<span class="pill ${st==='none'?'':st}">${esc(ST[st]||'–')}${hit&&hit.length?' · '+esc(hit[0]):''}</span>`;
+const unresolved=()=>{const q=[];analytes().forEach(a=>{evalA(a).out.forEach(o=>{if(o.hit.length&&!o.r.logged)q.push({a,r:o.r,o})})});return q};
+
+/* ---------- storage ---------- */
+const LS='qc-chart-builder.v1';
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'{}');COLS.forEach(c=>S[c]=d[c]||{})}catch{}COLS.forEach(c=>{got[c]=fresh[c]=true})}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch{toast('Kunne ikke gemme i browseren')}}
+const wq=[];let wAct=0;const chain={};
+function pump(){while(wAct<4&&wq.length){const[fn,res,rej]=wq.shift();wAct++;fn().then(res,rej).finally(()=>{wAct--;pump()})}}
+const lim=fn=>new Promise((res,rej)=>{wq.push([fn,res,rej]);pump()});
+function dbw(col,id,body){
+ const k=col+'/'+id;
+ const go=()=>{const ref=db.collection(col).doc(id);return body?ref.set(body):ref.delete()};
+ chain[k]=(chain[k]||Promise.resolve()).then(()=>lim(go).catch(e=>e&&e.code==='unavailable'?new Promise(r=>setTimeout(r,600+Math.random()*900)).then(()=>lim(go)):Promise.reject(e))).catch(werr);
+}
+function werr(e){
+ const c=e&&e.code;
+ if(c==='invalid_argument'){readOnly=true;toast('Du har kun læseadgang til disse QC-data – ændringer gemmes ikke.');syncInfo()}
+ else if(c==='quota_exceeded')toast('Databasen er fuld: '+(e.message||'slet gamle kørsler for at gemme nye.'));
+ else{toast('Kunne ikke gemme – prøv igen om lidt.');syncInfo('err')}
+}
+function put(col,obj){
+ if(readOnly){toast('Du har kun læseadgang – ændringen blev ikke gemt.');return}
+ S[col][obj.id]=obj;
+ if(db)dbw(col,obj.id,clone(obj));else saveLocal();
+}
+function del(col,id){
+ if(readOnly){toast('Du har kun læseadgang.');return}
+ delete S[col][id];
+ if(db)dbw(col,id,null);else saveLocal();
+}
+const timers={};
+function saveSoon(a){clearTimeout(timers[a.id]);timers[a.id]=setTimeout(()=>{delete timers[a.id];if(S.analytes[a.id])put('analytes',S.analytes[a.id])},500)}
+function saveSettings(patch){put('settings',{...set_(),...patch,id:'main'})}
+
+/* ---------- rendering ---------- */
+const NAV=[
+ ['analytter','Analytter og regler','<path d="M7 2.5h6M8 2.5v5L3.5 15.5a1.5 1.5 0 0 0 1.3 2.2h10.4a1.5 1.5 0 0 0 1.3-2.2L12 7.5v-5"/><path d="M5.5 12h9"/>'],
+ ['input','QC-input','<rect x="3" y="3" width="14" height="14" rx="2"/><path d="M6.5 7.5h7M6.5 10.5h7M6.5 13.5h4"/>'],
+ ['kort','Kontrolkort','<path d="M3 16.5h14"/><polyline points="4,12 7.5,8 10.5,11 15.5,5"/>'],
+ ['oversigt','Oversigt','<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/>'],
+ ['log','QC-log','<path d="M5 2.5h7l3.5 3.5v11.5H5z"/><path d="M8 9h5M8 12h5M8 15h3"/>'],
+ ['import','Importér resultater','<path d="M10 3v9M6 8.5l4 4 4-4"/><path d="M3.5 13.5v2a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-2"/>'],
+ ['indstillinger','Indstillinger','<circle cx="10" cy="10" r="2.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/>']
+];
+function navHTML(){
+ const open=unresolved().length,st=set_();
+ return NAV.map(([k,t,ic])=>`<a href="#${k}"${cur.view===k?' aria-current="page"':''}><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ic}</svg>${t}${k==='oversigt'&&open?`<span class="badge" title="Regelbrud uden logindførsel">${open}</span>`:''}</a>`).join('')
+ +`<div class="wb"><b>Projektmappe</b><span>${esc((st.wb||'QC_projektmappe')+'.xlsx')}</span><span>${analytes().length} analytter · ${Object.keys(S.runs).length} kørsler</span>${st.lastExport?`<span>Seneste eksport: ${esc(st.lastExport)}</span>`:''}</div>`;
+}
+function syncInfo(force){
+ const el=$('#sync');if(!el)return;
+ const m=force==='err'?['err','Gemning fejlede']:readOnly?['local','Kun læseadgang']:mode==='db'?['','Gemt i Claude']:mode==='local'?['local','Gemmes kun i denne browser']:['','Indlæser…'];
+ el.className='sync '+m[0];el.lastElementChild.textContent=m[1];
+}
+const ready=()=>COLS.every(c=>got[c]);
+function typing(){const a=document.activeElement;return a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)}
+function requestRender(){if(typing()){pend=true;return}render()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!typing()){pend=false;render()}},120));
+
+function render(){
+ pend=false;
+ const st=set_();
+ $('#labname').textContent='— '+(st.lab||'Klinisk biokemi QC');
+ $('#nav').innerHTML=navHTML();syncInfo();
+ const m=$('#main');
+ if(!ready()){m.innerHTML='<p class="empty">Indlæser QC-data…</p>';return}
+ const V={analytter:vAnalytter,input:vInput,kort:vKort,oversigt:vOversigt,log:vLog,import:vImport,indstillinger:vSettings}[cur.view]||vAnalytter;
+ m.innerHTML=V();
+ drawCharts();
+}
+function go(v){if(location.hash!=='#'+v)location.hash=v;else{cur.view=v;render()}}
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(NAV.some(n=>n[0]===v)){cur.view=v;render();scrollTo(0,0)}});
+
+/* ---------- view: analytter ---------- */
+function emptyState(){
+ const canSeed=fresh.analytes&&!analytes().length;
+ return `<div class="head"><div><h1>Analytter og regler</h1><p>Hver QC-analyt får sin egen korttype, antal bestemmelser, grænser og regelsæt. Alle samles i én projektmappe.</p></div></div>
+ <section class="card" style="padding:28px;display:flex;flex-direction:column;gap:14px;align-items:flex-start;max-width:720px">
+  <h2>Kom i gang</h2>
+  <p class="hint" style="font-size:14px">Opret din første QC-analyt, eller indlæs eksempeldata for at se kort, regelbrud og log i brug. Eksempeldata kan slettes igen under Indstillinger.</p>
+  <div class="btns"><button class="btn pri" data-act="add">+ Tilføj analyt</button>${canSeed?'<button class="btn" data-act="seed">Indlæs eksempeldata (5 analytter, 20 kørsler)</button>':''}</div>
+ </section>`;
+}
+function alist(){
+ return `<table><thead><tr><th style="width:40%">Navn</th><th>Kort</th><th class="num">Best.</th><th>Seneste</th></tr></thead><tbody>${analytes().map(a=>{const ev=evalA(a),l=ev.out.at(-1);
+  return `<tr class="pick${a.id===cur.aid?' on':''}" data-act="sel" data-id="${esc(a.id)}" tabindex="0"><td><b>${esc(a.name)}</b><div class="sub">${esc([a.unit,a.lot&&'Lot '+a.lot].filter(Boolean).join(' · '))}</div></td><td>${esc(CHARTS[a.chart]?.[0]||'')}</td><td class="num">${esc(a.n)}</td><td>${l?pill(l.st,l.hit):'<span class="pill">Ingen kørsler</span>'}</td></tr>`}).join('')}</tbody></table>`;
+}
+function vAnalytter(){
+ const A=analytes();if(!A.length)return emptyState();
+ if(!S.analytes[cur.aid])cur.aid=A[0].id;
+ return `<div class="head"><div><h1>Analytter og regler</h1><p>Hver QC-analyt får sin egen korttype, antal bestemmelser, grænser og regelsæt. Alle samles i én projektmappe.</p></div>
+ <div class="btns"><button class="btn" data-act="goto" data-v="input">Indtast dagens kørsel</button></div></div>
+ <div class="split"><section class="card list"><div class="ch"><h2>QC-analytter (${A.length})</h2><button class="btn sm" data-act="add">+ Tilføj analyt</button></div><div class="scroll" id="alist">${alist()}</div></section>
+ <section class="card ed" id="editor" aria-label="Rediger analyt">${editor(S.analytes[cur.aid])}</section></div>`;
+}
+function editor(a){
+ const L=limitsOf(a,runsOf(a.id));
+ const rr=RULES.map(([k,d])=>{const r=a.rules?.[k]||{on:false,act:'warn'};return `<tr><td><input class="sw" type="checkbox" data-f="ron" data-k="${k}" ${r.on?'checked':''} aria-label="${k} til"></td><td><b>${k}</b></td><td class="sub" style="color:var(--ink)">${d}</td><td><select data-f="ract" data-k="${k}" aria-label="Handling for ${k}" ${r.on?'':'disabled'}><option value="warn"${r.act==='warn'?' selected':''}>Advarsel</option><option value="rej"${r.act==='rej'?' selected':''}>Afvis</option></select></td></tr>`}).join('');
+ return `<div class="row" style="justify-content:space-between"><h2 style="font-size:18px" id="edname">${esc(a.name)}</h2><span class="hint">Arknavn i Excel: <b style="color:var(--ink)" id="edsheet">${esc(sheetName(a))}</b></span></div>
+ <div class="g4">
+  <label class="f span2">Analytnavn<input id="f-name" data-f="name" value="${esc(a.name)}"></label>
+  <label class="f">Enhed<input id="f-unit" data-f="unit" value="${esc(a.unit)}"></label>
+  <label class="f">Kontrol-lot<input id="f-lot" data-f="lot" value="${esc(a.lot)}"></label>
+ </div>
+ <fieldset><legend>Korttype</legend><div class="opts">${Object.entries(CHARTS).map(([k,[t,d]])=>`<label class="opt"><span><input type="radio" name="ct" data-f="chart" value="${k}" ${a.chart===k?'checked':''}>${t}</span><small>${d}</small></label>`).join('')}</div></fieldset>
+ <div class="g2">
+  <div class="sec"><b>Bestemmelser pr. kørsel</b>
+   <label class="f">Antal bestemmelser af denne QC pr. kørsel<select id="f-n" data-f="n">${[1,2,3,4,5,6].map(n=>`<option value="${n}"${+a.n===n?' selected':''}>${n} – ${['enkelt','dobbelt','tripel','4','5','6'][n-1]}${n<4?'bestemmelse':' bestemmelser'}</option>`).join('')}</select></label>
+   <label class="f">Decimaler i resultater<select id="f-dec" data-f="dec">${[0,1,2,3,4].map(n=>`<option${+a.dec===n?' selected':''}>${n}</option>`).join('')}</select></label>
+   <span class="hint">Tilføjer kolonnerne Best. 1 … Best. n. Middelværdien plottes, og range beregnes.${a.chart==='XS'&&a.n<4?' X̄ – S passer bedst til 4 eller flere bestemmelser.':''}</span>
+  </div>
+  <fieldset><legend>Kontrolgrænser</legend>
+   <label class="row"><input type="radio" name="lim" data-f="lim" value="fixed" ${a.lim!=='calc'?'checked':''}>Fast target</label>
+   <div class="g2" style="gap:8px;padding-left:24px">
+    <label class="f">Middelværdi<input id="f-mean" data-f="mean" inputmode="decimal" value="${esc(fmt(num(a.mean),a.dec+1).replace(/0$/,'')||'')}" ${a.lim==='calc'?'disabled':''}></label>
+    <label class="f">SD<input id="f-sd" data-f="sd" inputmode="decimal" value="${esc(fmt(num(a.sd),a.dec+1).replace(/0$/,'')||'')}" ${a.lim==='calc'?'disabled':''}></label>
+   </div>
+   <label class="row"><input type="radio" name="lim" data-f="lim" value="calc" ${a.lim==='calc'?'checked':''}>Beregn ud fra de første <input id="f-calcN" data-f="calcN" inputmode="numeric" value="${esc(a.calcN||20)}" aria-label="Antal kørsler til grundlag" style="width:60px;min-height:30px"> kørsler</label>
+   <span class="hint" id="limtxt">${limTxt(a,L)}</span>
+  </fieldset>
+ </div>
+ <div class="sec"><b>Ekstra kolonner og kort</b><div class="g3">
+  <label class="tog"><input class="sw" type="checkbox" data-f="zcol" ${a.zcol?'checked':''}>z-score-kolonne</label>
+  <label class="tog"><input class="sw" type="checkbox" data-f="rchart" ${a.rchart?'checked':''}>${+a.n>1&&a.chart!=='IMR'?(a.chart==='XS'?'S-kort':'Range + range-kort'):'Glidende range-kort'}</label>
+  <label class="tog"><input class="sw" type="checkbox" data-f="each" ${a.each?'checked':''}>Vis hver bestemmelse</label>
+ </div></div>
+ <div class="sec"><div class="row" style="justify-content:space-between"><b>QC-regler</b>
+  <label class="row hint">Profil <select id="f-profile" data-f="profile" style="width:auto;min-width:240px">${Object.entries(PROFILES).map(([k,[t]])=>`<option value="${k}"${a.profile===k?' selected':''}>${t}</option>`).join('')}<option value="custom"${a.profile==='custom'?' selected':''}>Brugerdefineret</option></select></label></div>
+  <div class="box scroll"><table><thead><tr><th style="width:56px">Til</th><th style="width:70px">Regel</th><th>Udløses når</th><th style="width:130px">Handling</th></tr></thead><tbody>${rr}</tbody></table></div>
+ </div>
+ <div class="sec"><b>Instrumentkoder til import</b>
+  <label class="f">SampleID og testkode, fx <span class="mono">QC1·GLU</span>. Flere adskilles med komma.<input id="f-codes" data-f="codes" value="${esc(a.codes)}" placeholder="QC1·GLU"></label>
+ </div>
+ <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:16px">
+  <span class="hint">${runsOf(a.id).length} kørsler gemt. Ændringer gemmes automatisk.</span>
+  <div class="btns"><button class="btn" data-act="kort" data-id="${esc(a.id)}">Vis kontrolkort</button><button class="btn dang" data-act="delA" data-id="${esc(a.id)}">Slet analyt</button></div>
+ </div>`;
+}
+function limTxt(a,L){
+ if(!L)return a.lim==='calc'?'Grænserne beregnes, når der er mindst 2 kørsler.':'Angiv middelværdi og SD for at aktivere regelkontrollen.';
+ const d=a.dec??2;return `±2 SD: ${fmt(L.m-2*L.s,d)} – ${fmt(L.m+2*L.s,d)} · ±3 SD: ${fmt(L.m-3*L.s,d)} – ${fmt(L.m+3*L.s,d)}${L.calc?` · beregnet af ${L.calc} kørsler: x̄ ${fmt(L.m,d+1)}, SD ${fmt(L.s,d+1)}`:''}`;
+}
+function setField(t){
+ const a=S.analytes[cur.aid];if(!a)return;
+ const f=t.dataset.f;let full=false;
+ if(['name','unit','lot','codes'].includes(f))a[f]=t.value;
+ else if(f==='mean'||f==='sd'){const v=num(t.value);a[f]=isFinite(v)?v:null}
+ else if(f==='calcN'){const v=parseInt(t.value,10);if(v>=2)a.calcN=v}
+ else if(f==='n'||f==='dec'){a[f]=+t.value;full=true}
+ else if(f==='chart'||f==='lim'){a[f]=t.value;full=true}
+ else if(['zcol','rchart','each'].includes(f))a[f]=t.checked;
+ else if(f==='ron'){a.rules[t.dataset.k].on=t.checked;a.profile='custom';full=true}
+ else if(f==='ract'){a.rules[t.dataset.k].act=t.value;a.profile='custom'}
+ else if(f==='profile'){a.profile=t.value;if(PROFILES[t.value])a.rules=profRules(t.value);full=true}
+ saveSoon(a);
+ $('#alist').innerHTML=alist();
+ if(full){$('#editor').innerHTML=editor(a);return}
+ $('#edname').textContent=a.name;$('#edsheet').textContent=sheetName(a);
+ $('#limtxt').textContent=limTxt(a,limitsOf(a,runsOf(a.id)));
+ $('#nav').innerHTML=navHTML();
+}
+
+/* ---------- view: input ---------- */
+function preview(a,v){const runs=runsOf(a.id);const ev=evalRuns(a,runs.concat([{id:'_p',aid:a.id,no:(runs.at(-1)?.no||0)+1,vals:v}]));return ev.out.at(-1)}
+function rowCalc(a){
+ const raw=(inp.vals[a.id]||[]).slice(0,a.n),v=raw.map(num);
+ if(!raw.some(x=>String(x??'').trim()))return{empty:true};
+ const ok=v.filter(isFinite);if(!ok.length)return{bad:true};
+ const p=preview(a,ok);return{p,partial:ok.length<a.n,bad:ok.length!==raw.filter(x=>String(x??'').trim()).length};
+}
+function rowCells(a){
+ const c=rowCalc(a),d=a.dec??2;
+ if(c.empty)return['','','<span class="hint">Ikke udfyldt</span>',''];
+ if(c.bad)return['','','<span class="pill rej">Ugyldigt tal</span>','rej'];
+ const p=c.p,cls=p.st==='rej'?'rej':p.st==='warn'?'warn':'';
+ return[fmt(p.mean,d+1),`<span class="zc ${cls}">${fmt(p.z,2)}</span>`,c.partial?`<span class="pill warn">${(inp.vals[a.id]||[]).slice(0,a.n).filter(x=>String(x??'').trim()).length} af ${a.n} udfyldt</span>`:pill(p.st,p.hit),c.partial?'':cls];
+}
+function vInput(){
+ const A=analytes();
+ if(!A.length)return `<div class="head"><div><h1>QC-input</h1></div></div><p class="empty">Opret mindst én analyt under <a href="#analytter">Analytter og regler</a> først.</p>`;
+ const maxN=Math.max(2,...A.map(a=>+a.n||1)),st=set_();
+ const nextNo=Math.max(0,...Object.values(S.runs).map(r=>r.no||0))+1;
+ const instr=(st.instr||'Analysator 1, Analysator 2').split(',').map(s=>s.trim()).filter(Boolean);
+ if(!inp.instr)inp.instr=instr[0]||'';
+ const rows=A.map(a=>{const[m,z,s,cls]=rowCells(a);
+  return `<tr id="row-${esc(a.id)}" class="${cls?'r-'+cls:''}"><td><b>${esc(a.name)}</b></td><td>${esc(a.unit)}</td><td>${esc(a.lot)}</td><td class="num" style="text-align:center">${esc(a.n)}</td>${
+   Array.from({length:maxN},(_,j)=>j<a.n?`<td><input class="cell" inputmode="decimal" id="v-${esc(a.id)}-${j}" data-v="${esc(a.id)}" data-j="${j}" value="${esc((inp.vals[a.id]||[])[j]||'')}" aria-label="${esc(a.name)} resultat ${j+1}" autocomplete="off"></td>`:'<td><div class="off">bruges ikke</div></td>').join('')
+  }<td class="num" id="m-${esc(a.id)}">${m}</td><td class="num" id="z-${esc(a.id)}">${z}</td><td id="s-${esc(a.id)}">${s}</td><td><input class="cell l" id="c-${esc(a.id)}" data-c="${esc(a.id)}" value="${esc(inp.cmt[a.id]||'')}" aria-label="Bemærkning ${esc(a.name)}" style="min-width:140px;font-weight:400"></td></tr>`}).join('');
+ return `<div class="xl" style="display:flex;flex-direction:column;gap:20px">
+ <div class="head"><div><h1>QC-input — dagens kørsel</h1><p>Skriv resultaterne fra papirskemaet i de gule celler, og tryk derefter på Indsend kørsel. Analytter uden resultater springes over.</p></div>
+ <span class="pill" style="font-size:13px;padding:6px 12px;border-radius:4px">Næste kørselsnummer: <b style="margin-left:4px">${nextNo}</b></span></div>
+ <div class="kvs" style="grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))">
+  <label class="f">Dato<input class="cell l" type="date" id="i-date" data-i="date" value="${esc(inp.date)}"></label>
+  <label class="f">Tidspunkt<input class="cell l" type="time" id="i-time" data-i="time" value="${esc(inp.time)}"></label>
+  <label class="f">Operatør (initialer)<input class="cell l" id="i-init" data-i="init" value="${esc(inp.init)}" maxlength="6" autocomplete="off"></label>
+  <label class="f">Instrument<select class="cell l" id="i-instr" data-i="instr">${instr.map(x=>`<option${x===inp.instr?' selected':''}>${esc(x)}</option>`).join('')}</select></label>
+ </div>
+ <div class="scroll card"><table class="dt it" style="min-width:${760+maxN*100}px"><thead><tr><th>Analyt</th><th>Enhed</th><th>Lot</th><th>Best.</th>${Array.from({length:maxN},(_,j)=>`<th>Resultat ${j+1}</th>`).join('')}<th class="num">Middel</th><th class="num">z-score</th><th>Kontrol</th><th>Bemærkning</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <div id="ierr"></div>
+ <div class="btns"><button class="btn pri" data-act="submit"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Indsend kørsel</button><button class="btn" data-act="clearI">Ryd formular</button><a class="btn" href="#log" style="text-decoration:none;color:inherit">Åbn QC-log</a></div>
+ <div class="steps">
+  <div><b>1 · Kolonnerne følger indstillingerne</b>Hver analyt får lige så mange gule celler, som den har bestemmelser. Ubrugte celler er låst.</div>
+  <div><b>2 · Løbende kontrol, mens du taster</b>Middelværdi, z-score og regelkontrol opdateres undervejs, så en tastefejl ses, før kørslen indsendes.</div>
+  <div><b>3 · Indsend fordeler resultaterne</b>Hvert resultat lægges i næste række på analyttens kort, og formularen ryddes.</div>
+  <div><b>4 · Regelbrud → log</b>En advarsel eller afvisning åbner en dialog til kommentar og korrigerende handling, som gemmes i QC-loggen.</div>
+ </div></div>`;
+}
+function patchRow(aid){
+ const a=S.analytes[aid];if(!a)return;const[m,z,s,cls]=rowCells(a);
+ $('#m-'+CSS.escape(aid)).innerHTML=m;$('#z-'+CSS.escape(aid)).innerHTML=z;$('#s-'+CSS.escape(aid)).innerHTML=s;
+ $('#row-'+CSS.escape(aid)).className=cls?'r-'+cls:'';
+}
+function submitRun(force){
+ const items=[],errs=[],odd=[];
+ analytes().forEach(a=>{
+  const raw=(inp.vals[a.id]||[]).slice(0,a.n),filled=raw.filter(x=>String(x??'').trim());
+  if(!filled.length)return;
+  const v=raw.map(num);
+  if(filled.length<a.n)errs.push(`${a.name}: ${filled.length} af ${a.n} bestemmelser er udfyldt.`);
+  else if(v.some(x=>!isFinite(x)))errs.push(`${a.name}: et resultat er ikke et gyldigt tal.`);
+  else{const p=preview(a,v);if(isFinite(p.z)&&Math.abs(p.z)>6)odd.push(`${a.name}: ${v.map(x=>fmt(x,a.dec)).join(' · ')} giver z = ${fmt(p.z,2)}`);items.push({a,v})}
+ });
+ if(!String(inp.init).trim())errs.push('Skriv operatørens initialer.');
+ if(!items.length&&!errs.length)errs.push('Der er ingen resultater at indsende.');
+ const box=$('#ierr');
+ if(errs.length){box.innerHTML=`<div class="note rej"><b>Kørslen er ikke gemt:</b><ul style="margin:6px 0 0;padding-left:18px">${errs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`;return}
+ box.innerHTML='';
+ if(odd.length&&!force){
+  return openDlg(`<div class="dh warn">Kontrollér værdierne</div><div class="db"><p>Disse resultater ligger meget langt fra target. Er det en tastefejl?</p><ul style="margin:0;padding-left:18px">${odd.map(o=>`<li>${esc(o)}</li>`).join('')}</ul></div><div class="df"><button class="btn" data-act="close">Ret værdierne</button><button class="btn pri" data-act="force">Indsend alligevel</button></div>`);
+ }
+ const made=items.map(({a,v})=>{const no=(runsOf(a.id).at(-1)?.no||0)+1;const r={id:uid(),aid:a.id,no,date:inp.date||today(),time:inp.time||'',init:String(inp.init).trim().toUpperCase(),instr:inp.instr||'',vals:v,cmt:String(inp.cmt[a.id]||'').trim(),ts:Date.now(),src:'input'};put('runs',r);return r});
+ inp={date:inp.date,time:nowT(),init:inp.init,instr:inp.instr,vals:{},cmt:{}};
+ toast(`Kørsel gemt: ${made.length} ${made.length===1?'analyt':'analytter'}.`);
+ render();checkRules(made);
+}
+
+/* ---------- rule-break dialog ---------- */
+let rq=[];
+function checkRules(runs){
+ rq=[];runs.forEach(r=>{const a=S.analytes[r.aid];if(!a)return;const o=evalA(a).out.find(o=>o.r.id===r.id);if(o&&o.hit.length&&!r.logged)rq.push({a,r,o})});
+ if(rq.length)ruleDlg(0);
+}
+function ruleDlg(i){
+ const q=rq[i];if(!q){closeDlg();render();return}
+ const{a,r,o}=q,d=a.dec??2,cls=o.st==='rej'?'rej':'warn';
+ const desc=Object.fromEntries(RULES);
+ openDlg(`<div class="dh ${cls}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l8 14.5H2z" fill="currentColor" opacity=".9"/><path d="M10 8v4M10 14.5v.5" stroke="#fff" stroke-width="1.8"/></svg>${o.st==='rej'?'Kørsel afvist':'Advarsel'} – ${esc(a.name)}<small>${i+1} af ${rq.length}</small></div>
+ <form class="db" id="rform">
+  <div class="facts"><div>Kørsel<b>${esc(r.no)}</b></div><div>Middel<b>${fmt(o.mean,d+1)}</b></div><div>z-score<b>${fmt(o.z,2)}</b></div><div>Regel<b>${esc(o.hit.join(', '))}</b></div></div>
+  <p class="hint">${o.hit.map(k=>`<b>${k}</b>: ${esc(desc[k])}`).join(' · ')}. Resultater: ${esc(o.v.map(x=>fmt(x,d)).join(' · '))} ${esc(a.unit)}, ${esc(dDK(r.date))}.</p>
+  <label class="f">Kommentar<textarea id="r-cmt" required placeholder="Hvad blev observeret?">${esc(r.cmt||'')}</textarea></label>
+  <label class="f">Korrigerende handling<select id="r-act">${ACTIONS.map((x,j)=>`<option${(o.st==='rej'?j===1:j===0)?' selected':''}>${esc(x)}</option>`).join('')}</select></label>
+  <fieldset><legend style="font-size:13px">Beslutning</legend>
+   <label class="row"><input type="radio" name="r-dec" value="godkendt" ${o.st!=='rej'?'checked':''}>Godkend kørslen – patientresultater frigives</label>
+   <label class="row"><input type="radio" name="r-dec" value="afvist" ${o.st==='rej'?'checked':''}>Afvis kørslen – patientresultater tilbageholdes</label>
+  </fieldset>
+  <label class="f" style="max-width:160px">Initialer<input id="r-init" value="${esc(r.init||inp.init||'')}" maxlength="6" required></label>
+  <p id="r-err" class="hint" style="color:var(--rej)"></p>
+ </form>
+ <div class="df"><button class="btn" data-act="rskip" data-i="${i}">Senere</button><button class="btn pri" data-act="rsave" data-i="${i}">Gem i QC-log</button></div>`);
+ setTimeout(()=>$('#r-cmt')?.focus(),30);
+}
+function ruleSave(i){
+ const q=rq[i];if(!q)return;const{a,r,o}=q;
+ const cmt=$('#r-cmt').value.trim(),init=$('#r-init').value.trim().toUpperCase(),dec=$('input[name=r-dec]:checked')?.value||'godkendt',act=$('#r-act').value;
+ if(!cmt||!init){$('#r-err').textContent='Skriv en kommentar og dine initialer.';return}
+ const d=a.dec??2;
+ put('log',{id:uid(),ts:Date.now(),date:today(),time:nowT(),aid:a.id,an:a.name,runId:r.id,no:r.no,runDate:r.date,rule:o.hit.join(', '),st:o.st,val:fmt(o.mean,d+1),z:fmt(o.z,2),cmt,act,dec,init});
+ put('runs',{...S.runs[r.id],cmt,dec,logged:true});
+ ruleDlg(i+1);
+}
+
+/* ---------- view: kort ---------- */
+function vKort(){
+ const A=analytes();if(!A.length)return `<div class="head"><div><h1>Kontrolkort</h1></div></div><p class="empty">Ingen analytter endnu. <a href="#analytter">Opret en analyt</a>.</p>`;
+ if(!S.analytes[cur.kid])cur.kid=A[0].id;
+ const a=S.analytes[cur.kid],ev=evalA(a),d=a.dec??2,L=ev.L,o=ev.out,l=o.at(-1),sec=secData(a,ev);
+ const means=fin(o.map(x=>x.mean)),om=avg(means),os=sdv(means);
+ const rulesTxt=RULES.filter(([k])=>a.rules?.[k]?.on).map(([k])=>`${k} ${a.rules[k].act==='rej'?'X':'A'}`).join(', ')||'ingen';
+ const hasR=+a.n>1,secOn=a.rchart;
+ const head=`<tr><th>Kørsel</th><th>Dato</th><th>Init.</th>${Array.from({length:a.n},(_,j)=>`<th class="num">Best. ${j+1}</th>`).join('')}${a.n>1?'<th class="num">Middel</th>':''}${hasR?'<th class="num">Range</th>':''}${a.zcol?'<th class="num">z-score</th>':''}<th>Regel</th><th>Status</th><th style="min-width:220px">Kommentar / korrigerende handling</th><th><span class="sr" style="position:absolute;left:-9999px">Slet</span></th></tr>`;
+ const rows=o.map(x=>{const cls=x.st==='rej'||x.st==='warn'?x.st:'';const r=x.r;
+  return `<tr class="${cls&&set_().rowColor!==false?'r-'+cls:''}"><td>${esc(r.no)}</td><td>${esc(dDK(r.date))}</td><td>${esc(r.init)}</td>${Array.from({length:a.n},(_,j)=>`<td class="num">${fmt(x.v[j],d)}</td>`).join('')}${a.n>1?`<td class="num">${fmt(x.mean,d+1)}</td>`:''}${hasR?`<td class="num">${fmt(x.rng,d)}</td>`:''}${a.zcol?`<td class="num"><span class="zc ${cls}">${fmt(x.z,2)}</span></td>`:''}<td>${esc(x.hit.join(', '))}</td><td>${x.st==='ok'?'<b style="color:var(--ok)">OK</b>':x.st==='none'?'–':pill(x.st)}${x.hit.length&&!r.logged?` <button class="link" data-act="rlog" data-id="${esc(r.id)}">Registrér</button>`:''}</td><td><input data-rc="${esc(r.id)}" id="rc-${esc(r.id)}" value="${esc(r.cmt||'')}" aria-label="Kommentar til kørsel ${esc(r.no)}" style="min-height:28px;font-size:13px"></td><td><button class="btn sm" data-act="delR" data-id="${esc(r.id)}" aria-label="Slet kørsel ${esc(r.no)}" title="Slet kørsel">×</button></td></tr>`}).join('');
+ return `<div class="xl" style="display:flex;flex-direction:column;gap:20px">
+ <div class="sheets" role="toolbar" aria-label="Vælg analyt">${A.map(x=>`<button data-act="kort" data-id="${esc(x.id)}" aria-pressed="${x.id===a.id}">${esc(sheetName(x))}</button>`).join('')}</div>
+ <div class="head"><div><h1>${esc(a.name)} · ${esc(CHARTS[a.chart]?.[0])}</h1><p>${['Enkelt','Dobbelt','Tripel'][a.n-1]||a.n+'-dobbelt'}bestemmelse · ${a.lim==='calc'?'Beregnede grænser':'Fast target'} · Regler: ${esc(rulesTxt)}</p></div>
+  ${l?`<span class="pill ${l.st==='none'?'':l.st}" style="font-size:13px;padding:6px 12px;border-radius:4px">Seneste kørsel (${esc(l.r.no)}): ${esc(ST[l.st])}${l.hit.length?' · '+esc(l.hit.join(', ')):''}</span>`:''}</div>
+ <div class="kvs">
+  <table class="kv"><tbody><tr><th>Analyt</th><td>${esc(a.name)}</td></tr><tr><th>Enhed</th><td>${esc(a.unit)||'–'}</td></tr><tr><th>Kontrol-lot</th><td>${esc(a.lot)||'–'}</td></tr><tr><th>Bestemmelser pr. kørsel</th><td>${esc(a.n)}</td></tr></tbody></table>
+  <table class="kv"><tbody><tr><th>Target middelværdi</th><td class="y">${L?fmt(L.m,L.calc?d+1:d):'–'}</td></tr><tr><th>Target SD</th><td class="y">${L?fmt(L.s,L.calc?d+2:d):'–'}</td></tr><tr><th>±2 SD</th><td>${L?fmt(L.m-2*L.s,d)+' – '+fmt(L.m+2*L.s,d):'–'}</td></tr><tr><th>±3 SD</th><td>${L?fmt(L.m-3*L.s,d)+' – '+fmt(L.m+3*L.s,d):'–'}</td></tr></tbody></table>
+  <table class="kv"><tbody><tr><th>Kørsler / resultater</th><td>${o.length} / ${o.reduce((s,x)=>s+x.v.length,0)}</td></tr><tr><th>Observeret middel · SD</th><td>${fmt(om,d+1)||'–'} · ${fmt(os,d+1)||'–'}</td></tr><tr><th>Observeret CV</th><td>${isFinite(os/om)?fmt(os/om*100,1)+' %':'–'}</td></tr><tr><th>${sec.sym} · kontrolgrænse</th><td>${isFinite(sec.bar)?fmt(sec.bar,d+1)+' · '+fmt(sec.ucl,d+1):'–'}</td></tr></tbody></table>
+ </div>
+ <p class="hint">${a.lim==='calc'?`Grænserne er beregnet ud fra de første ${esc(a.calcN)} kørsler.`:'Grænserne rettes under Analytter og regler.'} <button class="link" data-act="edit" data-id="${esc(a.id)}">Redigér analyt</button></p>
+ <figure><figcaption>${esc(CHARTS[a.chart]?.[0])} — ${a.n>1?'middelværdi':'værdi'} pr. kørsel${a.unit?' ('+esc(a.unit)+')':''}<span class="leg"><span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="#0F6CBD"/></svg>${a.n>1?'Middelværdi':'Resultat'}</span>${a.each&&a.n>1?'<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="3.5" fill="none" stroke="#8A8A8A" stroke-width="1.3"/></svg>Enkeltbestemmelse</span>':''}<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#C69200"/></svg>Advarsel</span><span><svg width="12" height="12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" fill="#C4314B"/></svg>Afvist</span></span></figcaption>
+  <div class="cbox" data-chart="lj" data-id="${esc(a.id)}"></div></figure>
+ ${secOn?`<figure><figcaption>${esc(sec.lab)}${a.unit?' ('+esc(a.unit)+')':''}</figcaption><div class="cbox" data-chart="sec" data-id="${esc(a.id)}"></div><span class="hint">Kontrolgrænse = ${fmt(sec.f,3)} · ${esc(sec.sym)}</span></figure>`:''}
+ <div class="sec"><div class="row" style="justify-content:space-between"><h2 style="color:var(--xl);font-weight:700">Resultater</h2><span class="hint">Nye kørsler fra QC-input og import lægges i næste række.</span></div>
+ ${o.length?`<div class="scroll card"><table class="dt" style="min-width:${720+a.n*80}px"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`:'<p class="empty card">Ingen kørsler endnu. <a href="#input">Indtast dagens kørsel</a>.</p>'}</div>
+ </div>`;
+}
+
+/* ---------- charts ---------- */
+function ljSVG(a,ev,w,mini){
+ const{L,out}=ev,d=a.dec??2;
+ if(!L)return `<p class="empty">${a.lim==='calc'?'Grænserne beregnes, når der er mindst 2 kørsler.':'Ingen kontrolgrænser. Angiv middelværdi og SD under Analytter og regler.'}</p>`;
+ const O=mini?out.slice(-30):out;
+ if(!O.length)return `<p class="empty">Ingen kørsler endnu.</p>`;
+ const h=mini?84:Math.round(Math.max(220,Math.min(360,w*.34))),pl=mini?2:56,pr=mini?2:36,pt=mini?4:10,pb=mini?4:24;
+ let lo=L.m-3.5*L.s,hi=L.m+3.5*L.s;
+ O.forEach(o=>(a.each&&!mini?o.v.concat(o.mean):[o.mean]).forEach(x=>{if(isFinite(x)){lo=Math.min(lo,x-.25*L.s);hi=Math.max(hi,x+.25*L.s)}}));
+ const N=O.length,iw=w-pl-pr,X=i=>pl+(N<2?iw/2:i*iw/(N-1)),Y=v=>pt+(hi-v)/(hi-lo)*(h-pt-pb),K=j=>L.m+j*L.s;
+ const zone=(a1,b1,c)=>`<rect class="${c}" x="${pl}" y="${Y(a1).toFixed(1)}" width="${iw}" height="${Math.max(0,Y(b1)-Y(a1)).toFixed(1)}"/>`;
+ let s=`<svg class="chart" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(CHARTS[a.chart]?.[0]+' for '+a.name+', '+N+' kørsler')}">`;
+ s+=zone(hi,K(3),'z-rej')+zone(K(3),K(2),'z-warn')+zone(K(-2),K(-3),'z-warn')+zone(K(-3),lo,'z-rej');
+ [-3,-2,-1,0,1,2,3].forEach(j=>{const y=Y(K(j)).toFixed(1);s+=`<line class="l${Math.abs(j)}" x1="${pl}" x2="${w-pr}" y1="${y}" y2="${y}"/>`;
+  if(!mini){s+=`<text x="${pl-6}" y="${+y+4}" text-anchor="end">${fmt(K(j),d)}</text><text x="${w-pr+5}" y="${+y+4}">${j===0?'x̄':(j>0?'+':'−')+Math.abs(j)+'s'}</text>`}});
+ if(!mini){const step=Math.max(1,Math.ceil(N/Math.max(2,Math.floor(iw/46))));O.forEach((o,i)=>{if(i%step===0||i===N-1&&(N-1)%step>step/2)s+=`<text x="${X(i).toFixed(1)}" y="${h-6}" text-anchor="middle">${esc(o.r.no)}</text>`})}
+ if(a.each&&!mini&&a.n>1)O.forEach((o,i)=>o.v.forEach(x=>{s+=`<circle class="pe" cx="${X(i).toFixed(1)}" cy="${Y(x).toFixed(1)}" r="3"/>`}));
+ const pts=O.map((o,i)=>isFinite(o.mean)?`${X(i).toFixed(1)},${Y(o.mean).toFixed(1)}`:'').filter(Boolean).join(' ');
+ s+=`<polyline class="pl" points="${pts}"${mini?' style="stroke-width:1.5"':''}/>`;
+ O.forEach((o,i)=>{if(!isFinite(o.mean))return;const x=X(i).toFixed(1),y=Y(o.mean).toFixed(1),t=`<title>Kørsel ${esc(o.r.no)} · ${esc(dDK(o.r.date))} · ${fmt(o.mean,d+1)} · z ${fmt(o.z,2)}${o.hit.length?' · '+esc(o.hit.join(', ')):''}</title>`;
+  const r=mini?2.5:5;
+  if(o.st==='rej')s+=`<rect class="pr" x="${(+x-r-1.5).toFixed(1)}" y="${(+y-r-1.5).toFixed(1)}" width="${2*r+3}" height="${2*r+3}">${t}</rect>`;
+  else if(o.st==='warn')s+=`<circle class="pw" cx="${x}" cy="${y}" r="${r+1.5}">${t}</circle>`;
+  else if(!mini||N<=30)s+=`<circle class="pt" cx="${x}" cy="${y}" r="${mini?2:r}">${t}</circle>`});
+ return s+'</svg>';
+}
+function secSVG(a,ev,w){
+ const sd=secData(a,ev),O=ev.out,d=a.dec??2;
+ if(!isFinite(sd.bar))return '<p class="empty">Kræver mindst 2 kørsler.</p>';
+ const h=Math.round(Math.max(150,Math.min(200,w*.18))),pl=56,pr=40,pt=10,pb=24,N=O.length,iw=w-pl-pr;
+ const top=Math.max(sd.ucl*1.15,...fin(sd.vs).map(x=>x*1.08)),X=i=>pl+(N<2?iw/2:i*iw/(N-1)),Y=v=>pt+(top-v)/top*(h-pt-pb);
+ let s=`<svg class="chart" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(sd.lab)}">`;
+ [[0,'l0',''],[sd.bar,'l1',sd.sym],[sd.ucl,'l3','ØKG']].forEach(([v,c,t])=>{const y=Y(v).toFixed(1);s+=`<line class="${c}" x1="${pl}" x2="${w-pr}" y1="${y}" y2="${y}"/><text x="${pl-6}" y="${+y+4}" text-anchor="end">${fmt(v,d+1)}</text>${t?`<text x="${w-pr+5}" y="${+y+4}">${t}</text>`:''}`});
+ const step=Math.max(1,Math.ceil(N/Math.max(2,Math.floor(iw/46))));O.forEach((o,i)=>{if(i%step===0)s+=`<text x="${X(i).toFixed(1)}" y="${h-6}" text-anchor="middle">${esc(o.r.no)}</text>`});
+ const seg=[];let cur_=[];sd.vs.forEach((v,i)=>{if(v!=null&&isFinite(v))cur_.push(`${X(i).toFixed(1)},${Y(v).toFixed(1)}`);else if(cur_.length){seg.push(cur_);cur_=[]}});if(cur_.length)seg.push(cur_);
+ seg.forEach(p=>s+=`<polyline class="sl" points="${p.join(' ')}"/>`);
+ sd.vs.forEach((v,i)=>{if(v==null||!isFinite(v))return;s+=`<circle class="${v>sd.ucl?'spr':'sp'}" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${v>sd.ucl?5:4}"><title>Kørsel ${esc(O[i].r.no)} · ${fmt(v,d+1)}</title></circle>`});
+ return s+'</svg>';
+}
+function drawCharts(){
+ $$('#main [data-chart]').forEach(el=>{const a=S.analytes[el.dataset.id];if(!a)return;const ev=evalA(a),w=Math.max(260,Math.floor(el.clientWidth||600));
+  el.innerHTML=el.dataset.chart==='lj'?ljSVG(a,ev,w):el.dataset.chart==='mini'?ljSVG(a,ev,w,true):secSVG(a,ev,w)});
+}
+let rz=0;const chartRO=new ResizeObserver(()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(drawCharts)});chartRO.observe($('#main'));
+
+/* ---------- view: oversigt ---------- */
+function vOversigt(){
+ const A=analytes();if(!A.length)return `<div class="head"><div><h1>Oversigt</h1></div></div><p class="empty">Ingen analytter endnu. <a href="#analytter">Opret en analyt</a>.</p>`;
+ const evs=A.map(a=>[a,evalA(a)]),last=evs.map(([a,e])=>e.out.at(-1)).filter(Boolean);
+ const cnt=k=>last.filter(l=>l.st===k).length,open=unresolved();
+ const lastDate=last.map(l=>l.r.date).sort().at(-1);
+ return `<div class="head"><div><h1>${!last.length?'Ingen kørsler endnu':cnt('rej')?`${cnt('rej')} ${cnt('rej')===1?'analyt er':'analytter er'} afvist i seneste kørsel`:cnt('warn')?`Alle i kontrol – ${cnt('warn')} med advarsel`:'Alle analytter er i kontrol'}</h1><p>Status for seneste kørsel pr. analyt${lastDate?', senest '+esc(dDK(lastDate)):''}. Klik på et kort for at åbne kontrolkortet.</p></div><div class="btns"><a class="btn pri" href="#input" style="text-decoration:none">Indtast dagens kørsel</a></div></div>
+ <div class="kpis"><div class="kpi ok"><b>${cnt('ok')}</b><span>I kontrol</span></div><div class="kpi warn"><b>${cnt('warn')}</b><span>Advarsel</span></div><div class="kpi rej"><b>${cnt('rej')}</b><span>Afvist</span></div><div class="kpi${open.length?' rej':''}"><b>${open.length}</b><span>Regelbrud uden logindførsel</span></div></div>
+ ${open.length?`<section class="card"><div class="ch"><h2>Kræver logindførsel</h2><span>Regelbrud skal kommenteres i QC-loggen</span></div><div class="scroll"><table class="stack"><thead><tr><th>Analyt</th><th>Kørsel</th><th>Dato</th><th>Regel</th><th>Status</th><th></th></tr></thead><tbody>${open.map(q=>`<tr><td><b>${esc(q.a.name)}</b></td><td>${esc(q.r.no)}</td><td>${esc(dDK(q.r.date))}</td><td>${esc(q.o.hit.join(', '))}</td><td>${pill(q.o.st)}</td><td><button class="btn sm" data-act="rlog" data-id="${esc(q.r.id)}">Registrér</button></td></tr>`).join('')}</tbody></table></div></section>`:''}
+ <div class="cards">${evs.map(([a,e])=>{const l=e.out.at(-1),d=a.dec??2,w30=e.out.slice(-30);
+  return `<div class="acard" role="button" tabindex="0" data-act="kort" data-id="${esc(a.id)}"><div class="t"><div><b>${esc(a.name)}</b><div class="sub">${esc(CHARTS[a.chart]?.[0])} · ${esc(a.unit)}${a.lot?' · Lot '+esc(a.lot):''}</div></div>${l?pill(l.st,l.hit):'<span class="pill">Ingen kørsler</span>'}</div>
+  <div class="cbox" style="min-height:84px" data-chart="mini" data-id="${esc(a.id)}"></div>
+  <div class="m"><span>Seneste <strong>${l?fmt(l.mean,d+1):'–'}</strong></span><span>z <strong>${l?fmt(l.z,2):'–'}</strong></span><span>Advarsler <strong>${w30.filter(x=>x.st==='warn').length}</strong></span><span>Afvist <strong>${w30.filter(x=>x.st==='rej').length}</strong></span><span class="sub">sidste ${w30.length}</span></div></div>`}).join('')}</div>`;
+}
+
+/* ---------- view: log ---------- */
+function vLog(){
+ const A=analytes();let L=Object.values(S.log).sort((a,b)=>(b.ts||0)-(a.ts||0));
+ if(cur.logA)L=L.filter(x=>x.aid===cur.logA);
+ return `<div class="head"><div><h1>QC-log</h1><p>Alle regelbrud med kommentar, korrigerende handling og beslutning. Imports noteres også her.</p></div>
+ <label class="f" style="min-width:220px">Vis analyt<select id="logA" data-l="1"><option value="">Alle analytter</option>${A.map(a=>`<option value="${esc(a.id)}"${cur.logA===a.id?' selected':''}>${esc(a.name)}</option>`).join('')}</select></label></div>
+ ${L.length?`<div class="scroll card"><table class="dt stack"><thead><tr><th>Registreret</th><th>Analyt</th><th>Kørsel</th><th>Regel</th><th>Status</th><th class="num">Værdi</th><th class="num">z</th><th style="min-width:200px">Kommentar</th><th>Korrigerende handling</th><th>Beslutning</th><th>Init.</th></tr></thead><tbody>${L.map(x=>`<tr class="${x.st==='rej'?'r-rej':x.st==='warn'?'r-warn':''}"><td>${esc(dDK(x.date))} ${esc(x.time||'')}</td><td><b>${esc(S.analytes[x.aid]?.name||x.an||'')}</b></td><td>${x.no?esc(x.no)+(x.runDate?` <span class="sub">${esc(dDK(x.runDate))}</span>`:''):''}</td><td>${esc(x.rule)}</td><td>${x.st==='info'?'<span class="pill">Import</span>':pill(x.st)}</td><td class="num">${esc(x.val||'')}</td><td class="num">${esc(x.z||'')}</td><td>${esc(x.cmt)}</td><td>${esc(x.act||'')}</td><td>${x.dec==='afvist'?'<b style="color:var(--rej)">Afvist</b>':x.dec==='godkendt'?'Godkendt':''}</td><td>${esc(x.init||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty card">Ingen indførsler endnu. Regelbrud fra QC-input og import havner her.</p>'}`;
+}
+
+/* ---------- view: import ---------- */
+const ROLES=[['ignore','Ignorér'],['sample','QC-materiale (SampleID)'],['test','Testkode'],['result','Resultatværdi'],['dt','Dato og tid'],['op','Operatør']];
+const normK=k=>String(k||'').toUpperCase().replace(/[\s·|:\/_\-.]+/g,' ').trim();
+function guessRole(h){const s=h.toLowerCase();return /sample|qc|materi|niveau|level|kontrol/.test(s)?'sample':/test|assay|analy|kode|code|param/.test(s)?'test':/result|værdi|value|conc|resultat/.test(s)?'result':/date|time|dato|tid/.test(s)?'dt':/oper|user|init|bruger|tech/.test(s)?'op':'ignore'}
+function parseText(t){
+ const lines=String(t).replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());if(lines.length<2)return null;
+ const dl=['\t',';',','].map(c=>[c,lines[0].split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+ const split=l=>{const o=[];let c='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'&&l[i+1]==='"'){c+='"';i++}else if(ch==='"')q=false;else c+=ch}else if(ch==='"')q=true;else if(ch===dl){o.push(c.trim());c=''}else c+=ch}o.push(c.trim());return o};
+ return{headers:split(lines[0]),rows:lines.slice(1).map(split)};
+}
+function parseDT(s){
+ s=String(s||'').trim();let m;
+ if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2}))?/))return{date:`${m[1]}-${p2(m[2])}-${p2(m[3])}`,time:m[4]?p2(m[4])+':'+m[5]:''};
+ if(m=s.match(/^(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{2,4})(?:[ T](\d{1,2})[:.](\d{2}))?/)){const y=m[3].length===2?'20'+m[3]:m[3];return{date:`${y}-${p2(m[2])}-${p2(m[1])}`,time:m[4]?p2(m[4])+':'+m[5]:''}}
+ if(m=s.match(/^(\d{1,2}):(\d{2})/))return{date:'',time:p2(m[1])+':'+m[2]};
+ return{date:'',time:''};
+}
+function impRole(h){const mp=set_().map||{};return imp.roles[h]||mp[h.toLowerCase()]||guessRole(h)}
+function codeMap(){const m={};analytes().forEach(a=>String(a.codes||'').split(',').map(normK).filter(Boolean).forEach(k=>m[k]=a.id));return m}
+function impRows(){
+ if(!imp)return[];
+ const H=imp.headers,ix=r=>H.findIndex(h=>impRole(h)===r),iS=ix('sample'),iT=ix('test'),iR=ix('result'),iD=ix('dt'),iO=ix('op');
+ const cm=codeMap();
+ return imp.rows.map((r,n)=>{const key=[iS>=0?r[iS]:'',iT>=0?r[iT]:''].filter(Boolean).join('·');const dt=parseDT(iD>=0?r[iD]:'');
+  return{n,key,nk:normK(key),aid:cm[normK(key)]||null,val:num(iR>=0?r[iR]:''),raw:iR>=0?r[iR]:'',date:dt.date||today(),time:dt.time,op:iO>=0?r[iO]:''}});
+}
+function impGroups(){
+ const rows=impRows().filter(r=>r.aid&&isFinite(r.val)),groups=[];
+ const open={};
+ rows.forEach(r=>{const a=S.analytes[r.aid];const n=imp.group?+a.n||1:1;const k=r.aid+'|'+r.date;let g=open[k];
+  if(!g||g.vals.length>=n){g={aid:r.aid,date:r.date,time:r.time,op:r.op,vals:[],n};groups.push(g);open[k]=g}g.vals.push(r.val)});
+ const base={};
+ groups.forEach(g=>{const a=S.analytes[g.aid];if(!(g.aid in base))base[g.aid]=runsOf(g.aid);const no=(base[g.aid].at(-1)?.no||0)+1;g.no=no;const fake={id:'_i'+no,aid:g.aid,no,vals:g.vals,date:g.date};base[g.aid]=base[g.aid].concat([fake]);g.ev=evalRuns(a,base[g.aid]).out.at(-1)});
+ return groups;
+}
+function vImport(){
+ const A=analytes();
+ let h=`<div class="head"><div><h1>Importér resultater</h1><p>Til laboratorier, hvor instrumentet kan eksportere en fil. Resultaterne placeres automatisk på den rigtige analyt og i den rigtige bestemmelseskolonne.</p></div></div>`;
+ if(!A.length)return h+`<p class="empty">Opret analytter under <a href="#analytter">Analytter og regler</a> først.</p>`;
+ h+=`<div class="src"><div class="drop" id="drop"><b>Åbn en fil</b><span class="hint">Træk en CSV-, TXT- eller TSV-eksport fra instrumentet herind, eller vælg den.</span><input type="file" id="ifile" accept=".csv,.txt,.tsv,text/csv,text/plain"></div>
+ <div class="drop"><b>Indsæt</b><span class="hint">Kopiér en blok resultater med kolonneoverskrifter, og indsæt den. Kolonnerne genkendes automatisk.</span><textarea id="ipaste" placeholder="SampleID;Test;Result;DateTime;Operator" style="min-height:70px">${esc(imp&&imp.src==='paste'?imp.text:'')}</textarea><button class="btn sm" data-act="iparse">Læs data</button></div></div>
+ <p class="hint">En mappe kan ikke overvåges automatisk fra browseren – åbn eller indsæt den nyeste eksportfil i stedet.</p>`;
+ if(!imp)return h;
+ const rows=impRows(),G=impGroups(),keys=[...new Map(rows.filter(r=>r.key).map(r=>[r.nk,r])).values()],unl=keys.filter(k=>!k.aid&&!imp.skip[k.nk]);
+ const bad=rows.filter(r=>r.aid&&!isFinite(r.val)).length;
+ h+=`<div class="split" style="align-items:flex-start">
+ <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:16px">
+  <section class="card"><div class="ch" style="flex-direction:column;align-items:flex-start;gap:2px"><h2>Kolonnetilknytning</h2><span>Huskes til næste import med samme kolonnenavne.</span></div>
+  <table><thead><tr><th>Kolonne i fil</th><th>Betyder</th></tr></thead><tbody>${imp.headers.map((hh,i)=>`<tr><td class="mono">${esc(hh)}</td><td><select data-role="${i}" aria-label="${esc(hh)} betyder">${ROLES.map(([k,t])=>`<option value="${k}"${impRole(hh)===k?' selected':''}>${t}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></section>
+  <section class="card"><div class="ch"><h2>Kobling af koder til analytter</h2></div>
+  ${keys.length?`<table><thead><tr><th>SampleID · Test</th><th>Går til analyt</th></tr></thead><tbody>${keys.map(k=>`<tr><td class="mono">${esc(k.key)}</td><td>${k.aid?esc(S.analytes[k.aid].name):`<select data-link="${esc(k.nk)}" data-raw="${esc(k.key)}" aria-label="Analyt for ${esc(k.key)}"><option value="">${imp.skip[k.nk]?'Springes over':'Ikke koblet – vælg'}</option>${A.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}<option value="_skip">Spring over</option></select>`}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Vælg hvilken kolonne der er QC-materiale og testkode.</p>'}</section>
+ </div>
+ <section class="card" style="flex:1.7 1 520px;overflow:hidden;display:flex;flex-direction:column"><div class="ch"><div><h2>Forhåndsvisning${imp.name?' · '+esc(imp.name):''}</h2><span>${rows.length} rækker · ${G.reduce((s,g)=>s+g.vals.length,0)} resultater koblet · ${unl.length} kode${unl.length===1?'':'r'} kræver en beslutning${bad?` · ${bad} uden gyldigt tal`:''}</span></div>
+  <label class="row"><input type="checkbox" id="igroup" ${imp.group?'checked':''}>Saml bestemmelser i én kørsel</label></div>
+  ${G.length?`<div class="scroll"><table class="stack" style="min-width:560px"><thead><tr><th>Dato</th><th>Analyt</th><th>Kørsel</th><th>Best.</th><th class="num">Resultat</th><th class="num">z</th><th>Kontrol</th></tr></thead><tbody>${G.map(g=>{const a=S.analytes[g.aid],d=a.dec??2,cls=g.ev.st==='rej'||g.ev.st==='warn'?g.ev.st:'';return `<tr class="${cls?'r-'+cls:''}"><td>${esc(dDK(g.date))} ${esc(g.time)}</td><td>${esc(a.name)}</td><td>${g.no}</td><td>${g.vals.length<g.n?`<span class="pill warn">${g.vals.length} af ${g.n}</span>`:g.vals.length}</td><td class="num">${esc(g.vals.map(v=>fmt(v,d)).join(' · '))}</td><td class="num"><span class="zc ${cls}">${fmt(g.ev.z,2)}</span></td><td>${pill(g.ev.st,g.ev.hit)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Ingen resultater er koblet til en analyt endnu.</p>'}
+  <div class="df" style="margin-top:auto;justify-content:space-between"><label class="row"><input type="checkbox" id="ilog" ${imp.toLog?'checked':''}>Skriv importen i QC-loggen</label><div class="btns"><button class="btn" data-act="icancel">Annullér</button><button class="btn pri" data-act="iadd" ${G.length?'':'disabled'}>Tilføj ${G.length} ${G.length===1?'kørsel':'kørsler'}</button></div></div>
+ </section></div>`;
+ return h;
+}
+function loadImport(text,name,src){
+ const p=parseText(text);
+ if(!p){toast('Kunne ikke læse data – der skal være en overskriftsrække og mindst én resultatrække.');return}
+ imp={...p,text:src==='paste'?text:'',name:name||'',src,roles:{},skip:{},group:true,toLog:true};render();
+}
+function doImport(){
+ const G=impGroups();if(!G.length)return;
+ const mp={...(set_().map||{})};imp.headers.forEach(h=>mp[h.toLowerCase()]=impRole(h));saveSettings({map:mp});
+ const made=G.map(g=>{const r={id:uid(),aid:g.aid,no:g.no,date:g.date,time:g.time,init:String(g.op||'').toUpperCase(),instr:'Import',vals:g.vals,cmt:'',ts:Date.now(),src:'import'};put('runs',r);return r});
+ if(imp.toLog)put('log',{id:uid(),ts:Date.now(),date:today(),time:nowT(),rule:'Import',st:'info',cmt:`${made.length} kørsler importeret${imp.name?' fra '+imp.name:''}.`,act:'',dec:'',init:''});
+ imp=null;toast(`${made.length} kørsler importeret.`);go('oversigt');checkRules(made);
+}
+
+/* ---------- view: settings ---------- */
+function vSettings(){
+ const st=set_();
+ return `<div class="head"><div><h1>Indstillinger</h1><p>Navne og valg, der gælder hele projektmappen.</p></div></div>
+ <section class="card" style="padding:20px;display:flex;flex-direction:column;gap:16px;max-width:760px">
+  <div class="g2"><label class="f">Laboratorium / titel<input id="s-lab" data-s="lab" value="${esc(st.lab||'Klinisk biokemi QC')}"></label>
+  <label class="f">Filnavn til Excel<input id="s-wb" data-s="wb" value="${esc(st.wb||'QC_projektmappe')}"></label></div>
+  <label class="f">Instrumenter (adskil med komma)<input id="s-instr" data-s="instr" value="${esc(st.instr||'Analysator 1, Analysator 2')}"></label>
+  <label class="row"><input type="checkbox" id="s-row" data-s="rowColor" ${st.rowColor!==false?'checked':''}>Farv hele rækken ved regelbrud, ikke kun værdien</label>
+  <p class="hint">${mode==='db'?'Data gemmes i Claude og deles med dem, du deler appen med. Personer med læseadgang kan se, men ikke ændre data.':'Data gemmes kun i denne browser. Åbn appen på claude.ai for at gemme i Claude og dele med kolleger.'}</p>
+ </section>
+ <section class="card" style="padding:20px;display:flex;flex-direction:column;gap:12px;max-width:760px">
+  <h2>Data</h2>
+  <p class="hint">${analytes().length} analytter · ${Object.keys(S.runs).length} kørsler · ${Object.keys(S.log).length} logindførsler</p>
+  <div class="btns">${!analytes().length&&fresh.analytes?'<button class="btn" data-act="seed">Indlæs eksempeldata</button>':''}<button class="btn" data-act="csv">Gem alle kørsler som CSV</button><button class="btn dang" data-act="wipe">Slet alle data…</button></div>
+ </section>`;
+}
+
+/* ---------- sample data (only on click) ---------- */
+function seed(){
+ let s=7;const rnd=()=>{s=(s*16807)%2147483647;return(s-1)/2147483646},gauss=()=>{let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+ const dates=['2026-11-23','2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18'];
+ const ini=['AH','MK','LS'];
+ const defs=[
+  {name:'Glukose – L1',unit:'mmol/L',lot:'41872',dec:2,chart:'LJ',n:2,mean:5.5,sd:0.12,codes:'QC1·GLU',fixed:[[5.55,5.52],[5.45,5.41],[5.62,5.60],[5.49,5.46],[5.67,5.59],[5.36,5.33],[5.82,5.73],[5.57,5.53],[5.45,5.36],[5.59,5.56],[5.51,5.47],[5.68,5.66],[5.50,5.38],[5.92,5.85],[5.55,5.50],[5.41,5.37],[5.65,5.52],[5.76,5.63],[5.49,5.42],[5.53,5.49]]},
+  {name:'Glukose – L2',unit:'mmol/L',lot:'41873',dec:2,chart:'LJ',n:2,mean:15.2,sd:0.3,codes:'QC2·GLU',last:[15.31,15.27]},
+  {name:'Kolesterol – L1',unit:'mmol/L',lot:'22019',dec:2,chart:'XR',n:3,mean:4.1,sd:0.1,codes:'QC1·CHOL',last:[4.06,4.03,4.06]},
+  {name:'Natrium – L1',unit:'mmol/L',lot:'90311',dec:1,chart:'LJ',n:1,mean:140,sd:1.5,codes:'QC1·NA',prev:[143.2],last:[143.5]},
+  {name:'Kreatinin – L2',unit:'µmol/L',lot:'55120',dec:0,chart:'IMR',n:1,mean:480,sd:12,codes:'QC2·CREA',last:[505]}];
+ defs.forEach((d,ai)=>{
+  const a={...newAnalyte(),name:d.name,unit:d.unit,lot:d.lot,dec:d.dec,chart:d.chart,n:d.n,mean:d.mean,sd:d.sd,codes:d.codes,order:Date.now()+ai,sample:true};
+  put('analytes',a);
+  dates.forEach((dt,i)=>{
+   let v;if(d.fixed)v=d.fixed[i];else if(i===19)v=d.last;else if(i===18&&d.prev)v=d.prev;
+   else{const m=d.mean+gauss()*d.sd*.8;v=Array.from({length:d.n},()=>+(m+gauss()*d.sd*.3).toFixed(d.dec))}
+   const r={id:uid()+ai+i,aid:a.id,no:i+1,date:dt,time:'07:5'+ai,init:ini[i%3],instr:'Analysator 1',vals:v,cmt:'',ts:Date.now()+i,sample:true};
+   if(d.fixed&&i===6)Object.assign(r,{cmt:'Godkendt. Hold øje med næste kørsler.',dec:'godkendt',logged:true});
+   if(d.fixed&&i===13)Object.assign(r,{cmt:'Kørsel afvist. Rekalibreret, patientprøver genkørt.',dec:'afvist',logged:true});
+   put('runs',r);
+   if(r.logged)put('log',{id:uid()+'l'+i,ts:Date.parse(dt+'T08:30')||Date.now(),date:dt,time:'08:30',aid:a.id,an:a.name,runId:r.id,no:r.no,runDate:dt,rule:i===6?'1-2s':'1-3s',st:i===6?'warn':'rej',val:fmt(avg(v),3),z:fmt((avg(v)-d.mean)/d.sd,2),cmt:r.cmt,act:i===6?ACTIONS[0]:ACTIONS[2],dec:r.dec,init:r.init,sample:true});
+  });
+ });
+ saveSettings({lab:set_().lab||'Klinisk biokemi QC 2027',wb:set_().wb||'QC_Biokemi_2027'});
+ cur.aid=null;toast('Eksempeldata indlæst – kun til demonstration.');render();
+}
+
+/* ---------- xlsx export ---------- */
+const xe=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+const colL=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+const serial=iso=>{const m=String(iso||'').match(/^(\d{4})-(\d\d)-(\d\d)/);return m?(Date.UTC(+m[1],m[2]-1,+m[3])-Date.UTC(1899,11,30))/864e5:null};
+function styler(){
+ const fonts=['<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="16"/><color rgb="FF1F4E79"/><name val="Calibri"/><family val="2"/></font>','<font><i/><sz val="10"/><color rgb="FF595959"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><color rgb="FF1E6B34"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><color rgb="FF6B4E00"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><color rgb="FFA4262C"/><name val="Calibri"/><family val="2"/></font>'];
+ const fc=['1F4E79','FFFBEA','E6F4EA','FFF4CE','FDE7E9','F2F2F2'];
+ const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>',...fc.map(c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`)];
+ const F={head:2,yel:3,ok:4,warn:5,rej:6,grey:7};
+ const NF={d0:1,d1:165,d2:2,d3:166,d4:167,date:164};
+ const xfs=['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'],memo={};
+ const st=(font=0,fill=0,nf=0,border=1,wrap=false)=>{const k=[font,fill,nf,border,wrap].join();if(memo[k]!=null)return memo[k];
+  xfs.push(`<xf numFmtId="${nf}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0"${nf?' applyNumberFormat="1"':''}${font?' applyFont="1"':''}${fill?' applyFill="1"':''}${border?' applyBorder="1"':''}${wrap?' applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>':'/>'}`);return memo[k]=xfs.length-1};
+ const xml=()=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="4"><numFmt numFmtId="164" formatCode="dd\\-mm\\-yyyy"/><numFmt numFmtId="165" formatCode="0.0"/><numFmt numFmtId="166" formatCode="0.000"/><numFmt numFmtId="167" formatCode="0.0000"/></numFmts><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right><top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+ return{st,F,NF,xml};
+}
+function sheetW(){
+ const rows={};let maxC=0,maxR=0;
+ const set=(r,c,v,s=0,f)=>{(rows[r]||(rows[r]={}))[c]={v,s,f};maxC=Math.max(maxC,c);maxR=Math.max(maxR,r)};
+ const xml=(widths,extra='',frozen=0)=>{
+  const body=Object.keys(rows).map(Number).sort((a,b)=>a-b).map(r=>`<row r="${r}">${Object.keys(rows[r]).map(Number).sort((a,b)=>a-b).map(c=>{const{v,s,f}=rows[r][c],ref=colL(c)+r,sa=s?` s="${s}"`:'';
+   if(f!=null){const isS=typeof v==='string';return `<c r="${ref}"${sa}${isS?' t="str"':''}><f>${xe(f)}</f>${v==null||(typeof v==='number'&&!isFinite(v))?'':`<v>${isS?xe(v):v}</v>`}</c>`}
+   if(v==null||v===''||(typeof v==='number'&&!isFinite(v)))return `<c r="${ref}"${sa}/>`;
+   if(typeof v==='number')return `<c r="${ref}"${sa}><v>${v}</v></c>`;
+   return `<c r="${ref}"${sa} t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`}).join('')}</row>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="A1:${colL(Math.max(0,maxC))}${Math.max(1,maxR)}"/><sheetViews><sheetView workbookViewId="0">${frozen?`<pane ySplit="${frozen}" topLeftCell="A${frozen+1}" activePane="bottomLeft" state="frozen"/>`:''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${widths.length?`<cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>`:''}<sheetData>${body}</sheetData><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>${extra}</worksheet>`};
+ return{set,xml};
+}
+function chartXML(title,sname,cats,series,yfmt,ymin,ymax){
+ const q=`'${sname.replace(/'/g,"''")}'`;
+ const cache=(vs)=>`<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${vs.length}"/>${vs.map((v,i)=>v!=null&&isFinite(v)?`<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`:'').join('')}</c:numCache>`;
+ const ser=series.map((s,i)=>`<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx><c:v>${xe(s.name)}</c:v></c:tx><c:spPr><a:ln w="${s.w||12700}" cap="rnd"><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill><a:prstDash val="${s.dash||'solid'}"/><a:round/></a:ln></c:spPr>${s.marker?`<c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:marker>`:'<c:marker><c:symbol val="none"/></c:marker>'}${(s.pts||[]).map(p=>`<c:dPt><c:idx val="${p.i}"/><c:marker><c:symbol val="${p.sym}"/><c:size val="9"/><c:spPr><a:solidFill><a:srgbClr val="${p.color}"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:marker><c:bubble3D val="0"/></c:dPt>`).join('')}<c:cat><c:numRef><c:f>${q}!${cats.ref}</c:f>${cache(cats.v)}</c:numRef></c:cat><c:val><c:numRef><c:f>${q}!${s.ref}</c:f>${cache(s.v)}</c:numRef></c:val><c:smooth val="0"/></c:ser>`).join('');
+ return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr><a:r><a:rPr lang="da-DK" sz="1200" b="1"><a:solidFill><a:srgbClr val="1F4E79"/></a:solidFill></a:rPr><a:t>${xe(title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/><c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${ser}<c:marker val="1"/><c:axId val="5001"/><c:axId val="5002"/></c:lineChart><c:catAx><c:axId val="5001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="da-DK" sz="900"/><a:t>Kørsel</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:crossAx val="5002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx><c:valAx><c:axId val="5002"/><c:scaling><c:orientation val="minMax"/>${ymax!=null?`<c:max val="${ymax}"/>`:''}${ymin!=null?`<c:min val="${ymin}"/>`:''}</c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="EEEEEE"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="${yfmt}" sourceLinked="0"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="5001"/><c:crosses val="autoZero"/><c:crossBetween val="midCat"/></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>`;
+}
+const anchor=(id,rid,c1,r1,c2,r2)=>`<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>${c1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${r1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>${c2}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${r2}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id+1}" name="Diagram ${id}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="${rid}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`;
+function buildXlsx(opt={}){
+ const pick=opt.ids?new Set(opt.ids):null,withOv=opt.ov!==false,withLog=opt.log!==false;
+ const X=styler(),{st,F,NF}=X,files={},sheets=[],charts=[];
+ const nfD=d=>NF['d'+Math.max(0,Math.min(4,d))];
+ const fillOf=s=>s==='rej'?F.rej:s==='warn'?F.warn:s==='ok'?F.ok:0,fontOf=s=>s==='rej'?7:s==='warn'?6:s==='ok'?5:1;
+ const rowColor=set_().rowColor!==false,A=analytes().filter(a=>!pick||pick.has(a.id)),names={};
+ const uniq=n=>{let b=n.slice(0,31),k=b,i=2;while(names[k.toLowerCase()])k=b.slice(0,28)+' ('+i+++')';names[k.toLowerCase()]=1;return k};
+ uniq('Oversigt');uniq('QC-log');
+ // overview
+ const ov=sheetW();
+ ov.set(1,0,(set_().lab||'QC')+' – oversigt',st(3,0,0,0));ov.set(2,0,'Genereret '+dDK(today())+' '+nowT()+' af QC Chart Builder',st(4,0,0,0));
+ const oh=['Analyt','Enhed','Lot','Korttype','Best.','Target','SD','Kørsler','Seneste dato','Seneste værdi','z-score','Regel','Status','Advarsler','Afvisninger','Uden log'];
+ oh.forEach((h,c)=>ov.set(4,c,h,st(2,F.head)));
+ A.forEach((a,i)=>{const ev=evalA(a),l=ev.out.at(-1),r=5+i,d=a.dec??2,L=ev.L,s=l?l.st:'';
+  const vals_=[a.name,a.unit,a.lot,CHARTS[a.chart]?.[0],+a.n,L?L.m:null,L?L.s:null,ev.out.length,l?serial(l.r.date):null,l?l.mean:null,l?l.z:null,l?l.hit.join(', '):'',l?ST[l.st]:'Ingen kørsler',ev.out.filter(x=>x.st==='warn').length,ev.out.filter(x=>x.st==='rej').length,ev.out.filter(x=>x.hit.length&&!x.r.logged).length];
+  const fl=rowColor?fillOf(s):0;
+  vals_.forEach((v,c)=>ov.set(r,c,v,c===12?st(fontOf(s),fillOf(s)):st(c===0?1:0,fl,c===8?NF.date:c===5||c===6||c===9?nfD(d+1):c===10?2:0)));
+ });
+ if(withOv)sheets.push({name:'Oversigt',xml:ov.xml([22,10,10,16,7,10,10,9,13,13,9,10,14,11,12,10],'',4)});
+ // analyte sheets
+ A.forEach(a=>{
+  const name=uniq(sheetName(a)),ev=evalA(a),O=ev.out,L=ev.L,d=a.dec??2,n=+a.n||1,sw=sheetW(),sec=secData(a,ev);
+  sw.set(1,0,`${a.name} · ${CHARTS[a.chart]?.[0]}`,st(3,0,0,0));
+  sw.set(2,0,`${n} bestemmelse(r) pr. kørsel · ${a.lim==='calc'?'grænser beregnet af de første '+a.calcN+' kørsler':'fast target'} · Regler: ${RULES.filter(([k])=>a.rules?.[k]?.on).map(([k])=>k+(a.rules[k].act==='rej'?' afvis':' advarsel')).join(', ')||'ingen'}`,st(4,0,0,0));
+  const lab=st(0,F.grey),val=st(1),num_=st(1,0,nfD(d+1)),yel=st(1,F.yel,nfD(d+1));
+  [['Analyt',a.name],['Enhed',a.unit],['Kontrol-lot',a.lot],['Bestemmelser',n]].forEach(([k,v],i)=>{sw.set(4+i,0,k,lab);sw.set(4+i,1,v,val)});
+  sw.set(4,3,'Target middelværdi',lab);sw.set(4,4,L?L.m:null,yel);
+  sw.set(5,3,'Target SD',lab);sw.set(5,4,L?L.s:null,yel);
+  sw.set(6,3,'−2 SD / +2 SD',lab);sw.set(6,4,L?L.m-2*L.s:null,num_,'E4-2*E5');sw.set(6,5,L?L.m+2*L.s:null,num_,'E4+2*E5');
+  sw.set(7,3,'−3 SD / +3 SD',lab);sw.set(7,4,L?L.m-3*L.s:null,num_,'E4-3*E5');sw.set(7,5,L?L.m+3*L.s:null,num_,'E4+3*E5');
+  // columns
+  const H=['Kørsel','Dato','Init.'];for(let j=0;j<n;j++)H.push('Best. '+(j+1));
+  const cM=H.length;H.push(n>1?'Middel':'Værdi');
+  const cR=n>1?H.length:-1;if(n>1)H.push('Range');
+  const cZ=H.length;H.push('z-score');
+  const cRule=H.length;H.push('Regel');const cSt=H.length;H.push('Status');const cC=H.length;H.push('Kommentar / korrigerende handling');
+  const cH=H.length+1;const HH=['x̄','+2 SD','−2 SD','+3 SD','−3 SD',sec.key,sec.sym,'ØKG'];
+  const hr=9,r0=10,rN=r0+O.length-1;
+  H.forEach((h,c)=>sw.set(hr,c,h,st(2,F.head)));HH.forEach((h,i)=>sw.set(hr,cH+i,h,st(2,F.head)));
+  sw.set(hr-1,cH,'Hjælpekolonner til kortene',st(4,0,0,0));
+  const M=colL(cM),Z=s=>`$E$${s}`;
+  sw.set(4,7,'Kørsler',lab);sw.set(4,8,O.length,val);
+  if(O.length){sw.set(5,7,'Observeret middel',lab);sw.set(5,8,avg(fin(O.map(o=>o.mean))),num_,`AVERAGE(${M}${r0}:${M}${rN})`);
+   if(O.length>1){const os=sdv(fin(O.map(o=>o.mean)));sw.set(6,7,'Observeret SD',lab);sw.set(6,8,os,num_,`STDEV(${M}${r0}:${M}${rN})`);sw.set(7,7,'Observeret CV %',lab);sw.set(7,8,os/avg(fin(O.map(o=>o.mean)))*100,st(1,0,NF.d1),'I6/I5*100')}}
+  O.forEach((o,i)=>{const r=r0+i,s=o.st,fl=rowColor&&(s==='warn'||s==='rej')?fillOf(s):0;
+   sw.set(r,0,o.r.no,st(0,fl));sw.set(r,1,serial(o.r.date),st(0,fl,NF.date));sw.set(r,2,o.r.init||'',st(0,fl));
+   for(let j=0;j<n;j++)sw.set(r,3+j,o.v[j]??null,st(0,fl,nfD(d)));
+   const rng=`${colL(3)}${r}:${colL(3+n-1)}${r}`;
+   sw.set(r,cM,o.mean,st(1,fl,nfD(d+1)),n>1?`AVERAGE(${rng})`:undefined);
+   if(n>1)sw.set(r,cR,o.rng,st(0,fl,nfD(d)),`MAX(${rng})-MIN(${rng})`);
+   sw.set(r,cZ,L?o.z:null,st(s==='warn'||s==='rej'?fontOf(s):0,fillOf(s==='ok'?'':s),NF.d2),L?`(${M}${r}-${Z(4)})/${Z(5)}`:undefined);
+   sw.set(r,cRule,o.hit.join(', '),st(s==='warn'||s==='rej'?fontOf(s):0,fl));
+   sw.set(r,cSt,s==='ok'?'OK':ST[s]||'',st(fontOf(s),s==='ok'?0:fillOf(s)));
+   sw.set(r,cC,o.r.cmt||'',st(0,fl,0,1,true));
+   const hs=st(4,0,nfD(d+1));
+   if(L){sw.set(r,cH,L.m,hs,'$E$4');sw.set(r,cH+1,L.m+2*L.s,hs,'$E$4+2*$E$5');sw.set(r,cH+2,L.m-2*L.s,hs,'$E$4-2*$E$5');sw.set(r,cH+3,L.m+3*L.s,hs,'$E$4+3*$E$5');sw.set(r,cH+4,L.m-3*L.s,hs,'$E$4-3*$E$5')}
+   const sv=sec.vs[i],sc=colL(cH+5),sf=sec.key==='MR'?(i?`ABS(${M}${r}-${M}${r-1})`:undefined):sec.key==='S'?`STDEV(${rng})`:`${colL(cR)}${r}`;
+   sw.set(r,cH+5,sv??null,hs,sf);
+   if(isFinite(sec.bar)){sw.set(r,cH+6,sec.bar,hs,`AVERAGE($${sc}$${r0}:$${sc}$${rN})`);sw.set(r,cH+7,sec.ucl,hs,`${sec.f}*AVERAGE($${sc}$${r0}:$${sc}$${rN})`)}
+  });
+  const widths=[8,12,7,...Array(n).fill(9),10,...(n>1?[9]:[]),9,9,11,40,3,9,9,9,9,9,9,9,9];
+  let drawing='',rels='';
+  if(O.length&&L){
+   const cats={ref:`$A$${r0}:$A$${rN}`,v:O.map(o=>o.r.no)};
+   const ref=c=>`$${colL(c)}$${r0}:$${colL(c)}$${rN}`;
+   let lo=L.m-3.5*L.s,hi=L.m+3.5*L.s;O.forEach(o=>{if(isFinite(o.mean)){lo=Math.min(lo,o.mean);hi=Math.max(hi,o.mean)}});
+   const pts=O.map((o,i)=>o.st==='rej'?{i,sym:'square',color:'C4314B'}:o.st==='warn'?{i,sym:'circle',color:'C69200'}:null).filter(Boolean);
+   const c1=chartXML(`${CHARTS[a.chart]?.[0]} – ${a.name}`,name,cats,[
+    {name:n>1?'Middel':'Værdi',ref:ref(cM),v:O.map(o=>o.mean),color:'0F6CBD',w:22225,marker:true,pts},
+    {name:'x̄',ref:ref(cH),v:O.map(()=>L.m),color:'424242'},
+    {name:'+2 SD',ref:ref(cH+1),v:O.map(()=>L.m+2*L.s),color:'C69200',dash:'dash'},
+    {name:'−2 SD',ref:ref(cH+2),v:O.map(()=>L.m-2*L.s),color:'C69200',dash:'dash'},
+    {name:'+3 SD',ref:ref(cH+3),v:O.map(()=>L.m+3*L.s),color:'C4314B'},
+    {name:'−3 SD',ref:ref(cH+4),v:O.map(()=>L.m-3*L.s),color:'C4314B'}],d>0?'0.'+'0'.repeat(Math.min(d,4)):'0',+(lo-.2*L.s).toFixed(6),+(hi+.2*L.s).toFixed(6));
+   charts.push(c1);const k1=charts.length;
+   let anchors=anchor(1,'rId1',cH+9,0,cH+21,20);
+   let drels=`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${k1}.xml"/>`;
+   if(a.rchart&&isFinite(sec.bar)){
+    const c2=chartXML(sec.lab+' – '+a.name,name,cats,[{name:sec.key,ref:ref(cH+5),v:sec.vs,color:'5B5B5B',w:19050,marker:true,pts:sec.vs.map((v,i)=>v>sec.ucl?{i,sym:'square',color:'C4314B'}:null).filter(Boolean)},{name:sec.sym,ref:ref(cH+6),v:O.map(()=>sec.bar),color:'424242',dash:'dash'},{name:'ØKG',ref:ref(cH+7),v:O.map(()=>sec.ucl),color:'C4314B'}],d>0?'0.'+'0'.repeat(Math.min(d+1,4)):'0',0,null);
+    charts.push(c2);const k2=charts.length;
+    anchors+=anchor(2,'rId2',cH+9,21,cH+21,35);
+    drels+=`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${k2}.xml"/>`;
+   }
+   drawing=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${anchors}</xdr:wsDr>`;
+   rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${drels}</Relationships>`;
+  }
+  sheets.push({name,xml:sw.xml(widths,drawing?'<drawing r:id="rId1"/>':'',0),drawing,drels:rels});
+ });
+ // log
+ const lg=sheetW();lg.set(1,0,'QC-log',st(3,0,0,0));
+ const lh=['Registreret','Tid','Analyt','Kørsel','Kørselsdato','Regel','Status','Værdi','z-score','Kommentar','Korrigerende handling','Beslutning','Initialer'];
+ lh.forEach((h,c)=>lg.set(3,c,h,st(2,F.head)));
+ Object.values(S.log).filter(x=>!pick||!x.aid||pick.has(x.aid)).sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach((x,i)=>{const r=4+i,fl=rowColor?fillOf(x.st):0;
+  [serial(x.date),x.time||'',S.analytes[x.aid]?.name||x.an||'',x.no??'',serial(x.runDate),x.rule||'',x.st==='info'?'Import':ST[x.st]||'',x.val||'',x.z||'',x.cmt||'',x.act||'',x.dec==='afvist'?'Afvist':x.dec==='godkendt'?'Godkendt':'',x.init||''].forEach((v,c)=>lg.set(r,c,v,st(c===6?fontOf(x.st):0,fl,c===0||c===4?NF.date:0,1,c===9||c===10)))});
+ if(withLog)sheets.push({name:'QC-log',xml:lg.xml([12,7,20,8,12,10,11,10,9,44,30,11,9],'',3)});
+ // assemble
+ let ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>`;
+ let wbr='',wbs='',dn=0;
+ sheets.forEach((s,i)=>{const k=i+1;files[`xl/worksheets/sheet${k}.xml`]=s.xml;ct+=`<Override PartName="/xl/worksheets/sheet${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`;
+  wbr+=`<Relationship Id="rId${k}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${k}.xml"/>`;wbs+=`<sheet name="${xe(s.name)}" sheetId="${k}" r:id="rId${k}"/>`;
+  if(s.drawing){dn++;files[`xl/drawings/drawing${dn}.xml`]=s.drawing;files[`xl/drawings/_rels/drawing${dn}.xml.rels`]=s.drels;
+   files[`xl/worksheets/_rels/sheet${k}.xml.rels`]=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${dn}.xml"/></Relationships>`;
+   ct+=`<Override PartName="/xl/drawings/drawing${dn}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`}});
+ charts.forEach((c,i)=>{files[`xl/charts/chart${i+1}.xml`]=c;ct+=`<Override PartName="/xl/charts/chart${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`});
+ files['[Content_Types].xml']=ct+'</Types>';
+ files['_rels/.rels']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`;
+ const iso=new Date().toISOString().replace(/\.\d+Z$/,'Z');
+ files['docProps/core.xml']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xe(set_().lab||'QC')}</dc:title><dc:creator>QC Chart Builder</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${iso}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${iso}</dcterms:modified></cp:coreProperties>`;
+ files['docProps/app.xml']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>QC Chart Builder</Application></Properties>`;
+ files['xl/workbook.xml']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000"/></bookViews><sheets>${wbs}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
+ files['xl/_rels/workbook.xml.rels']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${wbr}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+ files['xl/styles.xml']=X.xml();
+ const order=['[Content_Types].xml','_rels/.rels','docProps/core.xml','docProps/app.xml','xl/workbook.xml','xl/_rels/workbook.xml.rels','xl/styles.xml'];
+ Object.keys(files).forEach(k=>{if(!order.includes(k))order.push(k)});
+ return zip(order.map(k=>[k,files[k]]));
+}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zip(entries){
+ const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+ const d=new Date(),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate(),tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
+ entries.forEach(([name,txt])=>{
+  const nb=enc.encode(name),data=enc.encode(txt),crc=crc32(data);
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,tm,true);h.setUint16(12,dt,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nb.length,true);h.setUint16(28,0,true);
+  parts.push(new Uint8Array(h.buffer),nb,data);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,tm,true);c.setUint16(14,dt,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+  cd.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+data.length;
+ });
+ const cdl=cd.reduce((s,p)=>s+p.length,0),e=new DataView(new ArrayBuffer(22));
+ e.setUint32(0,0x06054b50,true);e.setUint16(8,entries.length,true);e.setUint16(10,entries.length,true);e.setUint32(12,cdl,true);e.setUint32(16,off,true);
+ const all=[...parts,...cd,new Uint8Array(e.buffer)],out=new Uint8Array(all.reduce((s,p)=>s+p.length,0));let p=0;all.forEach(a=>{out.set(a,p);p+=a.length});return out;
+}
+const dlP=(async()=>{try{return await self.claude?.use?.('downloads')??null}catch{return null}})();
+async function saveFile(filename,data){
+ const dl=await dlP;
+ if(!dl){openDlg(`<div class="dh">Download er ikke tilgængelig her</div><div class="db"><p>Filen kan kun gemmes, når appen er åbnet på claude.ai (i browseren eller Claude-appen), mens du er logget ind.</p></div><div class="df"><button class="btn pri" data-act="close">OK</button></div>`);return false}
+ try{await dl.save({filename,data});return true}
+ catch(e){if(e&&e.code==='declined')return false;toast(e&&e.code==='host_unavailable'?'Denne app kan ikke gemme filer – åbn den i en browser eller på en computer.':'Filen kunne ikke gemmes.');return false}
+}
+const XSEL=LS+'.excel';
+function exportDlg(){
+ const A=analytes();if(!A.length){toast('Der er ingen analytter at eksportere endnu.');return}
+ let pre=null;try{pre=JSON.parse(localStorage.getItem(XSEL)||'null')}catch{}
+ const on=id=>!pre||!Array.isArray(pre.ids)||pre.ids.includes(id)||!pre.known?.includes(id);
+ openDlg(`<div class="dh">Generér Excel</div>
+ <form class="db" id="xform">
+  <fieldset><legend>Hvilke QC-analytter skal med?</legend>
+   <div class="row"><button type="button" class="link" data-act="xall">Vælg alle</button><span class="hint">·</span><button type="button" class="link" data-act="xnone">Fravælg alle</button><span class="hint" id="xcount" style="margin-left:auto"></span></div>
+   <div class="box" style="max-height:44vh;overflow:auto">${A.map(a=>{const n=runsOf(a.id).length;return `<label class="row" style="padding:10px 12px;border-bottom:1px solid var(--line2);cursor:pointer"><input type="checkbox" name="xa" value="${esc(a.id)}" ${on(a.id)?'checked':''}><span style="flex:1"><b>${esc(a.name)}</b> <span class="sub">${esc(CHARTS[a.chart]?.[0])}${a.unit?' · '+esc(a.unit):''}</span></span><span class="sub">${n} ${n===1?'kørsel':'kørsler'}</span></label>`}).join('')}</div>
+  </fieldset>
+  <fieldset><legend>Ekstra ark</legend>
+   <label class="row"><input type="checkbox" id="x-ov" ${pre?.ov===false?'':'checked'}>Oversigtsark med de valgte analytter</label>
+   <label class="row"><input type="checkbox" id="x-log" ${pre?.log===false?'':'checked'}>QC-log for de valgte analytter</label>
+  </fieldset>
+  <p id="x-err" class="hint" style="color:var(--rej)"></p>
+ </form>
+ <div class="df"><button class="btn" data-act="close">Annullér</button><button class="btn pri" data-act="xsave">Gem Excel-fil</button></div>`);
+ xCount();
+}
+function xCount(){const all=$$('#xform input[name=xa]'),n=all.filter(c=>c.checked).length;const el=$('#xcount');if(el)el.textContent=`${n} af ${all.length} valgt`}
+async function exportExcel(){
+ const ids=$$('#xform input[name=xa]').filter(c=>c.checked).map(c=>c.value);
+ if(!ids.length){$('#x-err').textContent='Vælg mindst én analyt.';return}
+ const opt={ids,ov:$('#x-ov').checked,log:$('#x-log').checked};
+ try{localStorage.setItem(XSEL,JSON.stringify({...opt,known:analytes().map(a=>a.id)}))}catch{}
+ let bytes;try{bytes=buildXlsx(opt)}catch(e){console.error(e);toast('Excel-filen kunne ikke dannes.');return}
+ closeDlg();
+ const name=(set_().wb||'QC_projektmappe').replace(/[\\\/:*?"<>|]/g,'_')+'.xlsx';
+ if(await saveFile(name,new Blob([bytes]))){const d=new Date();saveSettings({lastExport:`${dDK(today())} ${nowT()}`});toast('Excel-projektmappen er gemt.');$('#nav').innerHTML=navHTML()}
+}
+async function exportCSV(){
+ const A=analytes(),rows=[['Analyt','Enhed','Lot','Kørsel','Dato','Tid','Initialer','Instrument','Resultater','Middel','z-score','Regel','Status','Kommentar']];
+ A.forEach(a=>evalA(a).out.forEach(o=>rows.push([a.name,a.unit,a.lot,o.r.no,dDK(o.r.date),o.r.time||'',o.r.init||'',o.r.instr||'',o.v.map(x=>fmt(x,a.dec)).join(' | '),fmt(o.mean,(a.dec??2)+1),fmt(o.z,2),o.hit.join(', '),ST[o.st]||'',o.r.cmt||''])));
+ const csv='\uFEFF'+rows.map(r=>r.map(v=>{v=String(v??'').replace(/−/g,'-');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\r\n');
+ if(await saveFile((set_().wb||'QC')+'_kørsler.csv',csv))toast('CSV-filen er gemt.');
+}
+
+/* ---------- dialog & toast ---------- */
+const dlg=$('#dlg');
+function openDlg(html){dlg.innerHTML=html;if(!dlg.open){try{dlg.showModal()}catch{dlg.setAttribute('open','')}}}
+function closeDlg(){if(dlg.open)dlg.close();dlg.innerHTML=''}
+let tt=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),3600)}
+function confirmDlg(title,body,btn,fn,danger){
+ openDlg(`<div class="dh ${danger?'rej':''}">${esc(title)}</div><div class="db">${body}</div><div class="df"><button class="btn" data-act="close">Annullér</button><button class="btn ${danger?'dang':'pri'}" id="cfm">${esc(btn)}</button></div>`);
+ $('#cfm').onclick=()=>{if($('#wipeTxt')&&$('#wipeTxt').value.trim().toUpperCase()!=='SLET'){$('#wipeTxt').focus();return}closeDlg();fn()};
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,id=b.dataset.id;
+ if(act==='excel')return exportDlg();
+ if(act==='xsave')return exportExcel();
+ if(act==='xall'||act==='xnone'){$$('#xform input[name=xa]').forEach(c=>c.checked=act==='xall');return xCount()}
+ if(act==='csv')return exportCSV();
+ if(act==='goto')return go(b.dataset.v);
+ if(act==='close')return closeDlg();
+ if(act==='add'){if(readOnly)return toast('Du har kun læseadgang.');const a=newAnalyte();put('analytes',a);cur.aid=a.id;go('analytter');render();setTimeout(()=>{const f=$('#f-name');f&&(f.focus(),f.select())},30);return}
+ if(act==='seed')return seed();
+ if(act==='sel'){cur.aid=id;render();return}
+ if(act==='kort'){cur.kid=id;go('kort');render();return}
+ if(act==='edit'){cur.aid=id;go('analytter');return}
+ if(act==='delA'){const a=S.analytes[id];const n=runsOf(id).length;return confirmDlg('Slet analyt?',`<p>${esc(a.name)} og dens ${n} kørsler slettes. QC-loggen bevares. Det kan ikke fortrydes.</p>`,'Slet analyt',()=>{runsOf(id).forEach(r=>del('runs',r.id));del('analytes',id);cur.aid=null;render()},true)}
+ if(act==='delR'){const r=S.runs[id];const a=S.analytes[r.aid];return confirmDlg('Slet kørsel?',`<p>Kørsel ${esc(r.no)} for ${esc(a?.name)} (${esc(dDK(r.date))}) slettes. Det kan ikke fortrydes.</p>`,'Slet kørsel',()=>{del('runs',id);render()},true)}
+ if(act==='submit')return submitRun(false);
+ if(act==='force'){closeDlg();return submitRun(true)}
+ if(act==='clearI'){inp={...inp,vals:{},cmt:{}};$('#ierr')&&($('#ierr').innerHTML='');render();return}
+ if(act==='rsave')return ruleSave(+b.dataset.i);
+ if(act==='rskip')return ruleDlg(+b.dataset.i+1);
+ if(act==='rlog'){const r=S.runs[id];if(r)checkRules([r]);return}
+ if(act==='iparse'){const t=$('#ipaste').value;return loadImport(t,'Indsat data','paste')}
+ if(act==='icancel'){imp=null;render();return}
+ if(act==='iadd')return doImport();
+ if(act==='wipe')return confirmDlg('Slet alle data?',`<p>Alle analytter, kørsler og logindførsler slettes for alle, der bruger appen. Det kan ikke fortrydes. Gem evt. en Excel-fil først.</p><label class="f">Skriv SLET for at bekræfte<input id="wipeTxt" autocomplete="off"></label>`,'Slet alt',()=>{['runs','log','analytes'].forEach(c=>Object.keys(S[c]).forEach(k=>del(c,k)));cur.aid=cur.kid=null;toast('Alle data er slettet.');render()},true);
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.pick,.acard')){e.preventDefault();e.target.click()}});
+dlg.addEventListener('close',()=>{dlg.innerHTML=''});
+dlg.addEventListener('submit',e=>e.preventDefault());
+dlg.addEventListener('change',e=>{if(e.target.name==='xa'){xCount();$('#x-err').textContent=''}});
+const main=$('#main');
+main.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.dataset.f&&t.type!=='radio'&&t.tagName!=='SELECT'&&t.type!=='checkbox')return setField(t);
+ if(t.dataset.v){const a=t.dataset.v;(inp.vals[a]||(inp.vals[a]=[]))[+t.dataset.j]=t.value;patchRow(a);return}
+ if(t.dataset.c){inp.cmt[t.dataset.c]=t.value;return}
+ if(t.dataset.i){inp[t.dataset.i]=t.value;return}
+});
+main.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.dataset.f&&(t.type==='radio'||t.tagName==='SELECT'||t.type==='checkbox'))return setField(t);
+ if(t.dataset.i){inp[t.dataset.i]=t.value;return}
+ if(t.dataset.rc){const r=S.runs[t.dataset.rc];if(r&&r.cmt!==t.value.trim())put('runs',{...r,cmt:t.value.trim()});return}
+ if(t.id==='logA'){cur.logA=t.value;render();return}
+ if(t.dataset.s){const k=t.dataset.s;saveSettings({[k]:t.type==='checkbox'?t.checked:t.value.trim()});$('#labname').textContent='— '+(set_().lab||'');$('#nav').innerHTML=navHTML();return}
+ if(t.id==='ifile'&&t.files[0]){const f=t.files[0];f.text().then(x=>loadImport(x,f.name,'file'));return}
+ if(t.dataset.role!=null&&imp){imp.roles[imp.headers[+t.dataset.role]]=t.value;render();return}
+ if(t.dataset.link&&imp){const v=t.value,k=t.dataset.link;if(v==='_skip')imp.skip[k]=true;else if(v){const a=S.analytes[v];a.codes=[a.codes,t.dataset.raw].filter(Boolean).join(', ');put('analytes',a)}render();return}
+ if(t.id==='igroup'&&imp){imp.group=t.checked;render();return}
+ if(t.id==='ilog'&&imp){imp.toLog=t.checked;return}
+});
+main.addEventListener('dragover',e=>{const d=e.target.closest('#drop');if(d){e.preventDefault();d.classList.add('over')}});
+main.addEventListener('dragleave',e=>{const d=e.target.closest('#drop');d&&d.classList.remove('over')});
+main.addEventListener('drop',e=>{const d=e.target.closest('#drop');if(!d)return;e.preventDefault();d.classList.remove('over');const f=e.dataTransfer.files[0];if(f)f.text().then(x=>loadImport(x,f.name,'file'))});
+
+/* ---------- boot ---------- */
+function start(saved){
+ if(saved&&saved.cur)cur={...cur,...saved.cur};
+ if(saved&&saved.inp)inp={...inp,...saved.inp};
+ const v=location.hash.slice(1);if(NAV.some(n=>n[0]===v))cur.view=v;
+ render();
+ let to=setTimeout(()=>{if(mode!=='db'||!ready()){const s=$('#sync');if(s){s.className='sync err';s.lastElementChild.textContent='Data kan ikke nås endnu'}}},10000);
+ (async()=>{
+  let d=null;try{d=await self.claude?.use?.('db')??null}catch{d=null}
+  if(!d){clearTimeout(to);mode='local';loadLocal();render();return}
+  db=d;mode='db';
+  COLS.forEach(c=>db.collection(c).onSnapshot(snap=>{
+   const o={};snap.docs.forEach(x=>{const v=clone(x.data()||{});v.id=x.id;o[x.id]=v});
+   if(c==='analytes')for(const id in timers)if(S.analytes[id])o[id]=S.analytes[id];
+   const same=got[c]&&stable(o)===stable(S[c]);S[c]=o;const was=ready();got[c]=true;
+   if(!snap.metadata.fromCache)fresh[c]=true;
+   if(ready()&&COLS.every(k=>fresh[k]))clearTimeout(to);
+   if(!same||!was||(c==='analytes'&&fresh[c]))requestRender();
+  },err=>{clearTimeout(to);got[c]=true;fresh[c]=true;syncInfo('err');toast('Forbindelsen til de gemte data blev afbrudt.');requestRender()}));
+ })();
+}
+self.claude?.hot?.snapshot?.(()=>({cur,inp}));
+const H=self.claude?.hot;
+if(H&&H.ready)H.ready(start);else start(H?.data??{});
+}
+</script>
+</body>
+</html>
