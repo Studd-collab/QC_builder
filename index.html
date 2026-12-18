@@ -976,6 +976,8 @@ function buildXlsx(opt={}){
  const nfD=d=>NF['d'+Math.max(0,Math.min(4,d))];
  const fillOf=s=>s==='rej'?F.rej:s==='warn'?F.warn:s==='ok'?F.ok:0,fontOf=s=>s==='rej'?7:s==='warn'?6:s==='ok'?5:1;
  const rowColor=opt.rowColor??set_().rowColor!==false,A=analytes().filter(a=>!pick||pick.has(a.id)),names={};
+ const lastN=+opt.last>0?+opt.last:0,EV={},keep=new Set();
+ A.forEach(a=>{const ev=evalA(a),out=lastN?ev.out.slice(-lastN):ev.out;EV[a.id]={L:ev.L,out};out.forEach(o=>keep.add(o.r.id))});
  const uniq=n=>{let b=n.slice(0,31),k=b,i=2;while(names[k.toLowerCase()])k=b.slice(0,28)+' ('+i+++')';names[k.toLowerCase()]=1;return k};
  uniq('Oversigt');uniq('QC-log');
  // overview
@@ -983,7 +985,7 @@ function buildXlsx(opt={}){
  ov.set(1,0,(set_().lab||'QC')+' – oversigt',st(3,0,0,0));ov.set(2,0,'Genereret '+dDK(today())+' '+nowT()+' af QC Chart Builder',st(4,0,0,0));
  const oh=['Analyt','Enhed','Lot','Korttype','Best.','Target','SD','Kørsler','Seneste dato','Seneste værdi','z-score','Regel','Status','Advarsler','Afvisninger','Uden log'];
  oh.forEach((h,c)=>ov.set(4,c,h,st(2,F.head)));
- A.forEach((a,i)=>{const ev=evalA(a),l=ev.out.at(-1),r=5+i,d=a.dec??2,L=ev.L,s=l?l.st:'';
+ A.forEach((a,i)=>{const ev=EV[a.id],l=ev.out.at(-1),r=5+i,d=a.dec??2,L=ev.L,s=l?l.st:'';
   const vals_=[a.name,a.unit,a.lot,CHARTS[a.chart]?.[0],+a.n,L?L.m:null,L?L.s:null,ev.out.length,l?serial(l.r.date):null,l?l.mean:null,l?l.z:null,l?l.hit.join(', '):'',l?ST[l.st]:'Ingen kørsler',ev.out.filter(x=>x.st==='warn').length,ev.out.filter(x=>x.st==='rej').length,ev.out.filter(x=>x.hit.length&&!x.r.logged).length];
   const fl=rowColor?fillOf(s):0;
   vals_.forEach((v,c)=>ov.set(r,c,v,c===12?st(fontOf(s),fillOf(s)):st(c===0?1:0,fl,c===8?NF.date:c===5||c===6||c===9?nfD(d+1):c===10?2:0)));
@@ -991,7 +993,7 @@ function buildXlsx(opt={}){
  if(withOv)sheets.push({name:'Oversigt',xml:ov.xml([22,10,10,16,7,10,10,9,13,13,9,10,14,11,12,10],'',4)});
  // analyte sheets
  A.forEach(a=>{
-  const name=uniq(sheetName(a)),ev=evalA(a),O=ev.out,L=ev.L,d=a.dec??2,n=+a.n||1,sw=sheetW(),sec=secData(a,ev);
+  const name=uniq(sheetName(a)),ev=EV[a.id],O=ev.out,L=ev.L,d=a.dec??2,n=+a.n||1,sw=sheetW(),sec=secData(a,ev);
   sw.set(1,0,`${a.name} · ${CHARTS[a.chart]?.[0]}`,st(3,0,0,0));
   sw.set(2,0,`${n} bestemmelse(r) pr. kørsel · ${a.lim==='calc'?'grænser beregnet af de første '+a.calcN+' kørsler':'fast target'} · Regler: ${RULES.filter(([k])=>a.rules?.[k]?.on).map(([k])=>k+(a.rules[k].act==='rej'?' afvis':' advarsel')).join(', ')||'ingen'}`,st(4,0,0,0));
   const lab=st(0,F.grey),val=st(1),num_=st(1,0,nfD(d+1)),yel=st(1,F.yel,nfD(d+1));
@@ -1064,7 +1066,7 @@ function buildXlsx(opt={}){
  const lg=sheetW();lg.set(1,0,'QC-log',st(3,0,0,0));
  const lh=['Registreret','Tid','Analyt','Kørsel','Kørselsdato','Regel','Status','Værdi','z-score','Kommentar','Korrigerende handling','Beslutning','Initialer'];
  lh.forEach((h,c)=>lg.set(3,c,h,st(2,F.head)));
- Object.values(S.log).filter(x=>!pick||!x.aid||pick.has(x.aid)).sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach((x,i)=>{const r=4+i,fl=rowColor?fillOf(x.st):0;
+ Object.values(S.log).filter(x=>(!pick||!x.aid||pick.has(x.aid))&&(!lastN||!x.runId||keep.has(x.runId))).sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach((x,i)=>{const r=4+i,fl=rowColor?fillOf(x.st):0;
   [serial(x.date),x.time||'',SA(x.aid)?.name||x.an||'',x.no??'',serial(x.runDate),x.rule||'',x.st==='info'?'Import':ST[x.st]||'',x.val||'',x.z||'',x.cmt||'',x.act||'',x.dec==='afvist'?'Afvist':x.dec==='godkendt'?'Godkendt':'',x.init||''].forEach((v,c)=>lg.set(r,c,v,st(c===6?fontOf(x.st):0,fl,c===0||c===4?NF.date:0,1,c===9||c===10)))});
  if(withLog)sheets.push({name:'QC-log',xml:lg.xml([12,7,20,8,12,10,11,10,9,44,30,11,9],'',3)});
  // assemble
@@ -1134,6 +1136,10 @@ function exportDlg(){
    <label class="row"><input type="checkbox" id="x-ov" ${pre?.ov===false?'':'checked'}>Oversigtsark med de valgte analytter</label>
    <label class="row"><input type="checkbox" id="x-log" ${pre?.log===false?'':'checked'}>QC-log for de valgte analytter</label>
   </fieldset>
+  <fieldset><legend>Kørsler</legend>
+   <label class="row"><input type="radio" name="xr" value="all" ${pre?.last>0?'':'checked'}>Alle kørsler</label>
+   <label class="row"><input type="radio" name="xr" value="last" ${pre?.last>0?'checked':''}>Kun de seneste <input id="x-last" inputmode="numeric" value="${esc(pre?.last>0?pre.last:20)}" aria-label="Antal seneste kørsler" style="width:64px;min-height:30px"> kørsler pr. analyt og niveau</label>
+  </fieldset>
   <fieldset><legend>Farver</legend>
    <label class="row"><input type="checkbox" id="x-row" ${(pre?.rowColor??set_().rowColor!==false)?'checked':''}>Farv hele rækken ved regelbrud, ikke kun værdien</label>
   </fieldset>
@@ -1147,7 +1153,8 @@ function xCount(){const all=$$('#xform input[name=xa]'),n=all.filter(c=>c.checke
 async function exportExcel(){
  const ids=$$('#xform input[name=xa]').filter(c=>c.checked).map(c=>c.value);
  if(!ids.length){$('#x-err').textContent='Vælg mindst én analyt.';return}
- const opt={ids,ov:$('#x-ov').checked,log:$('#x-log').checked,rowColor:$('#x-row').checked};
+ let last=0;if($('#xform input[name=xr]:checked')?.value==='last'){last=parseInt($('#x-last').value,10);if(!(last>=1)){$('#x-err').textContent='Skriv hvor mange kørsler der skal med (mindst 1).';$('#x-last').focus();return}}
+ const opt={ids,ov:$('#x-ov').checked,log:$('#x-log').checked,rowColor:$('#x-row').checked,last};
  try{localStorage.setItem(XSEL,JSON.stringify({...opt,known:analytes().map(a=>a.id)}))}catch{}
  let bytes;try{bytes=buildXlsx(opt)}catch(e){console.error(e);toast('Excel-filen kunne ikke dannes.');return}
  closeDlg();
@@ -1210,9 +1217,9 @@ document.addEventListener('click',e=>{
  if(act==='wipe')return confirmDlg('Slet alle data?',`<p>Alle analytter, kørsler og logindførsler slettes for alle, der bruger appen. Det kan ikke fortrydes. Gem evt. en Excel-fil først.</p><label class="f">Skriv SLET for at bekræfte<input id="wipeTxt" autocomplete="off"></label>`,'Slet alt',()=>{['runs','log','analytes','groups'].forEach(c=>Object.keys(S[c]).forEach(k=>del(c,k)));cur.aid=cur.kid=null;toast('Alle data er slettet.');render()},true);
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.pick,.acard')){e.preventDefault();e.target.click()}});
-dlg.addEventListener('close',()=>{dlg.innerHTML=''});
+dlg.addEventListener('close',()=>{if(!dlg.open)dlg.innerHTML=''});
 dlg.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='gform')groupSave();if(e.target.id==='mform')moveSave()});
-dlg.addEventListener('focusin',e=>{if(e.target.id==='m-new'){const r=$('#mform input[value="__new"]');if(r)r.checked=true}});
+dlg.addEventListener('focusin',e=>{if(e.target.id==='x-last'){const r=$('#xform input[name=xr][value=last]');if(r)r.checked=true}if(e.target.id==='m-new'){const r=$('#mform input[value="__new"]');if(r)r.checked=true}});
 dlg.addEventListener('change',e=>{const t=e.target;
  if(t.name==='xg')$$('#xform input[name=xa]').filter(c=>c.dataset.g===t.dataset.g).forEach(c=>c.checked=t.checked);
  if(t.name==='xa'||t.name==='xg'){xCount();$('#x-err').textContent=''}});
