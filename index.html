@@ -524,8 +524,7 @@ function editor(a0){
   </fieldset>
  </div>
  <div class="sec"><b>Lot og kontrolgrænser pr. analyt og niveau</b>
-  <div class="box scroll"><table style="min-width:760px"><thead><tr><th>Analyt</th><th>Niveau</th><th>Kontrol-lot</th><th>Middelværdi</th><th>SD</th><th>Grænser</th><th>Importkode</th></tr></thead><tbody id="lims">${limRows(a)}</tbody></table></div>
-  <span class="hint">Importkode er SampleID og testkode fra instrumentfilen, fx <span class="mono">QC1·ALA</span>. Flere adskilles med komma.</span>
+  <div class="box scroll"><table style="min-width:620px"><thead><tr><th>Analyt</th><th>Niveau</th><th>Kontrol-lot</th><th>Middelværdi</th><th>SD</th><th>Grænser</th></tr></thead><tbody id="lims">${limRows(a)}</tbody></table></div>
  </div>
  <div class="sec"><b>Ekstra kolonner og kort</b><div class="g3">
   <label class="tog"><input class="sw" type="checkbox" data-f="zcol" ${a.zcol?'checked':''}>z-score-kolonne</label>
@@ -548,8 +547,7 @@ function limRows(a){
   <td><input data-xf="lot" data-ci="${k}" value="${esc(x.lot||'')}" aria-label="Lot" style="width:100px"></td>
   <td><input data-xf="mean" data-ci="${k}" inputmode="decimal" value="${esc(fmt(num(x.mean),d+1).replace(/0$/,'')||'')}" ${calc?'disabled':''} aria-label="Middelværdi" style="width:100px"></td>
   <td><input data-xf="sd" data-ci="${k}" inputmode="decimal" value="${esc(fmt(num(x.sd),d+1).replace(/0$/,'')||'')}" ${calc?'disabled':''} aria-label="SD" style="width:90px"></td>
-  <td class="sub" id="lr-${esc(c.id)}-${esc(l.id)}">${s?esc(limShort(s)):''}</td>
-  <td><input data-xf="codes" data-ci="${k}" value="${esc(x.codes||'')}" placeholder="QC${i+1}·${esc((c.name||a.name||'').toUpperCase().slice(0,4))}" aria-label="Importkode" style="width:120px"></td></tr>`}).join('')).join('');
+  <td class="sub" id="lr-${esc(c.id)}-${esc(l.id)}">${s?esc(limShort(s)):''}</td></tr>`}).join('')).join('');
 }
 function limShort(s){const L=limitsOf(s,runsOf(s.id)),d=s.dec??2;
  if(!L)return s.lim==='calc'?'Beregnes efter 2 kørsler':'Angiv middelværdi og SD';
