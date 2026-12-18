@@ -262,7 +262,7 @@ const B4={2:3.267,3:2.568,4:2.266,5:2.089,6:1.970,7:1.882,8:1.815,9:1.761,10:1.7
 const ST={ok:'I kontrol',warn:'Advarsel',rej:'Afvist',none:'Ingen grænser'};
 const ACTIONS=['Ingen – resultat godkendt med bemærkning','Kontrol kørt igen','Rekalibreret','Nyt reagens / ny lot','Ny kontrolflaske åbnet','Vedligehold / service','Andet (se kommentar)'];
 
-const newAnalyte=g=>({id:uid(),grp:g||'',name:'Ny analyt',unit:'',lot:'',dec:2,chart:'LJ',n:1,lim:'fixed',mean:null,sd:null,calcN:20,zcol:true,rchart:true,each:false,profile:'westgard',rules:profRules('westgard'),codes:'',order:Date.now()});
+const newAnalyte=g=>({id:uid(),grp:g||'',name:'Ny analyt',comps:[{id:'c'+uid(),name:'',unit:'',dec:2}],levels:[{id:'l'+uid(),name:'Niveau 1'}],cells:{},chart:'LJ',n:1,lim:'fixed',calcN:20,zcol:true,rchart:true,each:false,profile:'westgard',rules:profRules('westgard'),codes:'',order:Date.now()});
 const sheetName=a=>String(a.name||'Analyt').replace(/[\\\/\?\*\[\]:]/g,' ').replace(/\s*[–-]\s*/g,' ').replace(/\s+/g,' ').trim().slice(0,31)||'Analyt';
 
 /* ---------- state ---------- */
@@ -277,8 +277,29 @@ const set_=()=>S.settings.main||{};
 const groups=()=>Object.values(S.groups).sort((a,b)=>(a.order||0)-(b.order||0)||String(a.name).localeCompare(b.name,'da'));
 const gOf=a=>S.groups[a.grp]?a.grp:'';
 const gName=id=>S.groups[id]?.name||'Uden mappe';
-const analytes=()=>{const o={};groups().forEach((g,i)=>o[g.id]=i);return Object.values(S.analytes).sort((a,b)=>(o[gOf(a)]??1e9)-(o[gOf(b)]??1e9)||(a.order||0)-(b.order||0))};
-const inGroup=gid=>analytes().filter(a=>gOf(a)===gid);
+/* A setup (doc in "analytes") holds analytes (comps) × levels; each pair is a "series" with its own lot, limits, chart and runs. */
+const setups=()=>{const o={};groups().forEach((g,i)=>o[g.id]=i);return Object.values(S.analytes).sort((a,b)=>(o[gOf(a)]??1e9)-(o[gOf(b)]??1e9)||(a.order||0)-(b.order||0))};
+const inGroup=gid=>setups().filter(a=>gOf(a)===gid);
+function norm(a){
+ if(Array.isArray(a.comps)&&a.comps.length&&Array.isArray(a.levels)&&a.levels.length)return a;
+ return{...a,comps:[{id:'c0',name:a.name||'',unit:a.unit||'',dec:a.dec??2}],levels:[{id:'l0',name:''}],cells:{c0_l0:{sid:a.id,lot:a.lot||'',mean:a.mean??null,sd:a.sd??null,codes:a.codes||''}}};
+}
+function ensureNorm(a){if(!(Array.isArray(a.comps)&&a.comps.length))Object.assign(a,norm(a));a.cells=a.cells||{};return a}
+const cellKey=(c,l)=>c.id+'_'+l.id;
+const sidOf=(a,c,l)=>a.cells?.[cellKey(c,l)]?.sid||a.id+'.'+c.id+'.'+l.id;
+const serName=(a,c,l)=>{const cn=c.name||a.name||'Analyt';return a.levels.length>1||l.name?cn+' – '+(l.name||'Niveau'):cn};
+let serC=null;const dirty=()=>{serC=null};
+function serAll(){
+ if(serC)return serC;const list=[],map={};
+ setups().forEach(a0=>{const a=norm(a0);a.comps.forEach(c=>a.levels.forEach(l=>{const x=a.cells?.[cellKey(c,l)]||{},id=sidOf(a,c,l);
+  const s={id,setId:a.id,cid:c.id,lid:l.id,grp:a.grp,name:serName(a,c,l),comp:c.name||a.name,level:l.name,unit:c.unit||'',dec:c.dec??2,lot:x.lot||'',mean:x.mean??null,sd:x.sd??null,codes:x.codes||'',chart:a.chart,n:a.n,lim:a.lim,calcN:a.calcN,zcol:a.zcol,rchart:a.rchart,each:a.each,rules:a.rules,profile:a.profile};
+  list.push(s);map[id]=s}))});
+ return serC={list,map};
+}
+const analytes=()=>serAll().list;
+const SA=id=>serAll().map[id];
+const serOf=setId=>analytes().filter(s=>s.setId===setId);
+const serInGroup=gid=>analytes().filter(s=>gOf(s)===gid);
 const runsOf=aid=>Object.values(S.runs).filter(r=>r.aid===aid).sort((a,b)=>a.no-b.no||(a.ts||0)-(b.ts||0));
 const vals=r=>fin((r.vals||[]).map(Number));
 
@@ -324,7 +345,7 @@ const unresolved=()=>{const q=[];analytes().forEach(a=>{evalA(a).out.forEach(o=>
 
 /* ---------- storage ---------- */
 const LS='qc-chart-builder.v1';
-function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'{}');COLS.forEach(c=>S[c]=d[c]||{})}catch{}COLS.forEach(c=>{got[c]=fresh[c]=true})}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'{}');COLS.forEach(c=>S[c]=d[c]||{})}catch{}COLS.forEach(c=>{got[c]=fresh[c]=true});dirty()}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch{toast('Kunne ikke gemme i browseren')}}
 const wq=[];let wAct=0;const chain={};
 function pump(){while(wAct<4&&wq.length){const[fn,res,rej]=wq.shift();wAct++;fn().then(res,rej).finally(()=>{wAct--;pump()})}}
@@ -342,16 +363,16 @@ function werr(e){
 }
 function put(col,obj){
  if(readOnly){toast('Du har kun læseadgang – ændringen blev ikke gemt.');return}
- S[col][obj.id]=obj;
+ S[col][obj.id]=obj;dirty();
  if(db)dbw(col,obj.id,clone(obj));else saveLocal();
 }
 function del(col,id){
  if(readOnly){toast('Du har kun læseadgang.');return}
- delete S[col][id];
+ delete S[col][id];dirty();
  if(db)dbw(col,id,null);else saveLocal();
 }
 const timers={};
-function saveSoon(a){clearTimeout(timers[a.id]);timers[a.id]=setTimeout(()=>{delete timers[a.id];if(S.analytes[a.id])put('analytes',S.analytes[a.id])},500)}
+function saveSoon(a){dirty();clearTimeout(timers[a.id]);timers[a.id]=setTimeout(()=>{delete timers[a.id];if(S.analytes[a.id])put('analytes',S.analytes[a.id])},500)}
 function saveSettings(patch){put('settings',{...set_(),...patch,id:'main'})}
 
 /* ---------- rendering ---------- */
@@ -409,8 +430,11 @@ function emptyState(){
   <div class="btns"><button class="btn pri" data-act="gnew">+ Ny mappe</button>${canSeed?'<button class="btn" data-act="seed">Indlæs eksempeldata (5 analytter, 20 kørsler)</button>':''}</div>
  </section>`;
 }
-function aRow(a){const l=evalA(a).out.at(-1);
- return `<tr class="pick${a.id===cur.aid?' on':''}" data-act="sel" data-id="${esc(a.id)}" tabindex="0"><td><b>${esc(a.name)}</b><div class="sub">${esc([a.unit,a.lot&&'Lot '+a.lot].filter(Boolean).join(' · '))}</div>${gOf(a)?'':`<button class="btn sm" style="margin-top:6px" data-act="amove" data-id="${esc(a.id)}">${FOLDER}Flyt til mappe</button>`}</td><td>${esc(CHARTS[a.chart]?.[0]||'')}</td><td class="num">${esc(a.n)}</td><td>${l?pill(l.st,l.hit):'<span class="pill">Ingen kørsler</span>'}</td></tr>`}
+function aRow(a){
+ const A=norm(a),ls=serOf(a.id).map(s=>evalA(s).out.at(-1)).filter(Boolean),rank={rej:3,warn:2,ok:1,none:0};
+ const l=ls.sort((x,y)=>rank[y.st]-rank[x.st])[0];
+ const sub=A.comps.length>1||A.levels.length>1?[A.comps.map(c=>c.name||A.name).join(', '),A.levels.length+(A.levels.length===1?' niveau':' niveauer')].join(' · '):[A.comps[0].unit,A.cells?.[cellKey(A.comps[0],A.levels[0])]?.lot&&'Lot '+A.cells[cellKey(A.comps[0],A.levels[0])].lot].filter(Boolean).join(' · ');
+ return `<tr class="pick${a.id===cur.aid?' on':''}" data-act="sel" data-id="${esc(a.id)}" tabindex="0"><td><b>${esc(a.name)}</b><div class="sub">${esc(sub)}</div>${gOf(a)?'':`<button class="btn sm" style="margin-top:6px" data-act="amove" data-id="${esc(a.id)}">${FOLDER}Flyt til mappe</button>`}</td><td>${esc(CHARTS[a.chart]?.[0]||'')}</td><td class="num">${esc(a.n)}</td><td>${l?pill(l.st,l.hit):'<span class="pill">Ingen kørsler</span>'}</td></tr>`}
 function fRow(g,list){
  const id=g?g.id:'',open=!cur.shut[id],nm=g?g.name:'Uden mappe';
  return `<tr class="fold"><td colspan="2"><button class="tw" data-act="gtog" data-id="${esc(id)}" aria-expanded="${open}">${CHEV}${FOLDER}<span>${esc(nm)}</span><span class="sub">(${list.length})</span></button></td><td colspan="2"><div class="fa">${g?`<button class="btn sm" data-act="add" data-g="${esc(id)}">+ Analyt</button><button class="ico" data-act="gren" data-id="${esc(id)}" title="Omdøb mappe" aria-label="Omdøb mappen ${esc(nm)}">${PEN}</button><button class="ico" data-act="gdel" data-id="${esc(id)}" title="Slet mappe" aria-label="Slet mappen ${esc(nm)}">${BIN}</button>`:'<span class="sub">Analytter, der endnu ikke ligger i en mappe</span>'}</div></td></tr>`
@@ -421,7 +445,7 @@ function alist(){
  return `<table><thead><tr><th style="width:40%">Navn</th><th>Kort</th><th class="num">Best.</th><th>Seneste</th></tr></thead><tbody>${groups().map(g=>fRow(g,inGroup(g.id))).join('')}${loose.length?fRow(null,loose):''}</tbody></table>`;
 }
 function vAnalytter(){
- const A=analytes(),G=groups();if(!A.length&&!G.length)return emptyState();
+ const A=setups(),G=groups();if(!A.length&&!G.length)return emptyState();
  if(!S.analytes[cur.aid])cur.aid=A[0]?.id||null;
  return `<div class="head">${HEAD_A}
  <div class="btns"><button class="btn" data-act="goto" data-v="input">Indtast dagens kørsel</button></div></div>
@@ -469,34 +493,39 @@ function migrateGroups(){
  if(groups().length)return;const names=String(set_().instr||'').split(',').map(s=>s.trim()).filter(Boolean);
  names.forEach((name,i)=>put('groups',{id:uid()+i,name,order:Date.now()+i}));
 }
-function editor(a){
- const L=limitsOf(a,runsOf(a.id));
+function editor(a0){
+ const a=norm(a0),calc=a.lim==='calc',ss=serOf(a.id),nRuns=ss.reduce((s,x)=>s+runsOf(x.id).length,0);
  const rr=RULES.map(([k,d])=>{const r=a.rules?.[k]||{on:false,act:'warn'};return `<tr><td><input class="sw" type="checkbox" data-f="ron" data-k="${k}" ${r.on?'checked':''} aria-label="${k} til"></td><td><b>${k}</b></td><td class="sub" style="color:var(--ink)">${d}</td><td><select data-f="ract" data-k="${k}" aria-label="Handling for ${k}" ${r.on?'':'disabled'}><option value="warn"${r.act==='warn'?' selected':''}>Advarsel</option><option value="rej"${r.act==='rej'?' selected':''}>Afvis</option></select></td></tr>`}).join('');
- return `<div class="row" style="justify-content:space-between"><h2 style="font-size:18px" id="edname">${esc(a.name)}</h2><span class="hint">Arknavn i Excel: <b style="color:var(--ink)" id="edsheet">${esc(sheetName(a))}</b></span></div>
+ const one=a.comps.length===1;
+ const comps=a.comps.map(c=>`<tr><td><input data-cf="name" data-ci="${esc(c.id)}" value="${esc(c.name)}" placeholder="${esc(one?a.name:'fx PBG')}" aria-label="Analytnavn" style="min-width:120px"></td><td><input data-cf="unit" data-ci="${esc(c.id)}" value="${esc(c.unit)}" placeholder="fx µmol/L" aria-label="Enhed for ${esc(c.name||a.name)}" style="width:96px"></td><td><select data-cf="dec" data-ci="${esc(c.id)}" aria-label="Decimaler for ${esc(c.name||a.name)}">${[0,1,2,3,4].map(n=>`<option${+(c.dec??2)===n?' selected':''}>${n}</option>`).join('')}</select></td><td>${one?'':`<button class="ico" data-act="cdel" data-id="${esc(c.id)}" title="Fjern analyt" aria-label="Fjern ${esc(c.name||'analyt')}">${BIN}</button>`}</td></tr>`).join('');
+ const levels=a.levels.map((l,i)=>`<tr><td><input data-lf="name" data-li="${esc(l.id)}" value="${esc(l.name)}" placeholder="Niveau ${i+1}" aria-label="Navn på niveau ${i+1}"></td><td>${a.levels.length>1?`<button class="ico" data-act="ldel" data-id="${esc(l.id)}" title="Fjern niveau" aria-label="Fjern ${esc(l.name||'niveau')}">${BIN}</button>`:''}</td></tr>`).join('');
+ return `<div class="row" style="justify-content:space-between"><h2 style="font-size:18px" id="edname">${esc(a.name)}</h2><span class="hint">${a.comps.length} ${a.comps.length===1?'analyt':'analytter'} × ${a.levels.length} ${a.levels.length===1?'niveau':'niveauer'} = <b style="color:var(--ink)">${ss.length} kontrolkort</b></span></div>
  <div class="g4">
   <label class="f span2">Mappe (laboratorium)<select id="f-grp" data-f="grp">${gOf(a)?'':'<option value="" selected>Uden mappe – vælg en</option>'}${groups().map(g=>`<option value="${esc(g.id)}"${g.id===gOf(a)?' selected':''}>${esc(g.name)}</option>`).join('')}<option value="__new">+ Ny mappe…</option></select></label>
+  <label class="f span2">Navn (fx ALA/PBG)<input id="f-name" data-f="name" value="${esc(a.name)}"></label>
  </div>
- <div class="g4">
-  <label class="f span2">Analytnavn<input id="f-name" data-f="name" value="${esc(a.name)}"></label>
-  <label class="f">Enhed<input id="f-unit" data-f="unit" value="${esc(a.unit)}"></label>
-  <label class="f">Kontrol-lot<input id="f-lot" data-f="lot" value="${esc(a.lot)}"></label>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px">
+  <div class="sec"><b>Analytter</b><span class="hint">Alle analytter deler korttype, bestemmelser og regler herunder.</span>
+   <div class="box"><table><thead><tr><th>Analyt</th><th>Enhed</th><th>Dec.</th><th><span style="position:absolute;left:-9999px">Fjern</span></th></tr></thead><tbody>${comps}</tbody></table></div>
+   <div><button class="btn sm" data-act="cadd">+ Tilføj analyt</button></div></div>
+  <div class="sec"><b>Niveauer (koncentrationer)</b><span class="hint">Fx niveau 1 og 2 af kontrolmaterialet.</span>
+   <div class="box"><table><thead><tr><th>Niveau</th><th><span style="position:absolute;left:-9999px">Fjern</span></th></tr></thead><tbody>${levels}</tbody></table></div>
+   <div><button class="btn sm" data-act="ladd">+ Tilføj niveau</button></div></div>
  </div>
  <fieldset><legend>Korttype</legend><div class="opts">${Object.entries(CHARTS).map(([k,[t,d]])=>`<label class="opt"><span><input type="radio" name="ct" data-f="chart" value="${k}" ${a.chart===k?'checked':''}>${t}</span><small>${d}</small></label>`).join('')}</div></fieldset>
  <div class="g2">
   <div class="sec"><b>Bestemmelser pr. kørsel</b>
-   <label class="f">Antal bestemmelser af denne QC pr. kørsel<select id="f-n" data-f="n">${[1,2,3,4,5,6].map(n=>`<option value="${n}"${+a.n===n?' selected':''}>${n} – ${['enkelt','dobbelt','tripel','4','5','6'][n-1]}${n<4?'bestemmelse':' bestemmelser'}</option>`).join('')}</select></label>
-   <label class="f">Decimaler i resultater<select id="f-dec" data-f="dec">${[0,1,2,3,4].map(n=>`<option${+a.dec===n?' selected':''}>${n}</option>`).join('')}</select></label>
+   <label class="f">Antal bestemmelser af hver kontrol pr. kørsel<select id="f-n" data-f="n">${[1,2,3,4,5,6].map(n=>`<option value="${n}"${+a.n===n?' selected':''}>${n} – ${['enkelt','dobbelt','tripel','4','5','6'][n-1]}${n<4?'bestemmelse':' bestemmelser'}</option>`).join('')}</select></label>
    <span class="hint">Tilføjer kolonnerne Best. 1 … Best. n. Middelværdien plottes, og range beregnes.${a.chart==='XS'&&a.n<4?' X̄ – S passer bedst til 4 eller flere bestemmelser.':''}</span>
   </div>
   <fieldset><legend>Kontrolgrænser</legend>
-   <label class="row"><input type="radio" name="lim" data-f="lim" value="fixed" ${a.lim!=='calc'?'checked':''}>Fast target</label>
-   <div class="g2" style="gap:8px;padding-left:24px">
-    <label class="f">Middelværdi<input id="f-mean" data-f="mean" inputmode="decimal" value="${esc(fmt(num(a.mean),a.dec+1).replace(/0$/,'')||'')}" ${a.lim==='calc'?'disabled':''}></label>
-    <label class="f">SD<input id="f-sd" data-f="sd" inputmode="decimal" value="${esc(fmt(num(a.sd),a.dec+1).replace(/0$/,'')||'')}" ${a.lim==='calc'?'disabled':''}></label>
-   </div>
-   <label class="row"><input type="radio" name="lim" data-f="lim" value="calc" ${a.lim==='calc'?'checked':''}>Beregn ud fra de første <input id="f-calcN" data-f="calcN" inputmode="numeric" value="${esc(a.calcN||20)}" aria-label="Antal kørsler til grundlag" style="width:60px;min-height:30px"> kørsler</label>
-   <span class="hint" id="limtxt">${limTxt(a,L)}</span>
+   <label class="row"><input type="radio" name="lim" data-f="lim" value="fixed" ${!calc?'checked':''}>Fast target – middelværdi og SD indtastes i tabellen</label>
+   <label class="row"><input type="radio" name="lim" data-f="lim" value="calc" ${calc?'checked':''}>Beregn ud fra de første <input id="f-calcN" data-f="calcN" inputmode="numeric" value="${esc(a.calcN||20)}" aria-label="Antal kørsler til grundlag" style="width:60px;min-height:30px"> kørsler</label>
   </fieldset>
+ </div>
+ <div class="sec"><b>Lot og kontrolgrænser pr. analyt og niveau</b>
+  <div class="box scroll"><table style="min-width:760px"><thead><tr><th>Analyt</th><th>Niveau</th><th>Kontrol-lot</th><th>Middelværdi</th><th>SD</th><th>Grænser</th><th>Importkode</th></tr></thead><tbody id="lims">${limRows(a)}</tbody></table></div>
+  <span class="hint">Importkode er SampleID og testkode fra instrumentfilen, fx <span class="mono">QC1·ALA</span>. Flere adskilles med komma.</span>
  </div>
  <div class="sec"><b>Ekstra kolonner og kort</b><div class="g3">
   <label class="tog"><input class="sw" type="checkbox" data-f="zcol" ${a.zcol?'checked':''}>z-score-kolonne</label>
@@ -507,37 +536,73 @@ function editor(a){
   <label class="row hint">Profil <select id="f-profile" data-f="profile" style="width:auto;min-width:240px">${Object.entries(PROFILES).map(([k,[t]])=>`<option value="${k}"${a.profile===k?' selected':''}>${t}</option>`).join('')}<option value="custom"${a.profile==='custom'?' selected':''}>Brugerdefineret</option></select></label></div>
   <div class="box scroll"><table><thead><tr><th style="width:56px">Til</th><th style="width:70px">Regel</th><th>Udløses når</th><th style="width:130px">Handling</th></tr></thead><tbody>${rr}</tbody></table></div>
  </div>
- <div class="sec"><b>Instrumentkoder til import</b>
-  <label class="f">SampleID og testkode, fx <span class="mono">QC1·GLU</span>. Flere adskilles med komma.<input id="f-codes" data-f="codes" value="${esc(a.codes)}" placeholder="QC1·GLU"></label>
- </div>
  <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:16px">
-  <span class="hint">${runsOf(a.id).length} kørsler gemt. Ændringer gemmes automatisk.</span>
-  <div class="btns"><button class="btn" data-act="kort" data-id="${esc(a.id)}">Vis kontrolkort</button><button class="btn dang" data-act="delA" data-id="${esc(a.id)}">Slet analyt</button></div>
+  <span class="hint">${nRuns} ${nRuns===1?'kørsel':'kørsler'} gemt. Ændringer gemmes automatisk.</span>
+  <div class="btns"><button class="btn" data-act="kort" data-id="${esc(ss[0]?.id||'')}">Vis kontrolkort</button><button class="btn dang" data-act="delA" data-id="${esc(a.id)}">Slet analyt</button></div>
  </div>`;
+}
+function limRows(a){
+ const calc=a.lim==='calc';
+ return a.comps.map(c=>a.levels.map((l,i)=>{const x=a.cells?.[cellKey(c,l)]||{},d=c.dec??2,s=SA(sidOf(a,c,l)),k=esc(c.id)+'" data-li="'+esc(l.id);
+  return `<tr><td>${i===0?`<b>${esc(c.name||a.name)}</b>`:''}</td><td>${esc(l.name||'–')}</td>
+  <td><input data-xf="lot" data-ci="${k}" value="${esc(x.lot||'')}" aria-label="Lot" style="width:100px"></td>
+  <td><input data-xf="mean" data-ci="${k}" inputmode="decimal" value="${esc(fmt(num(x.mean),d+1).replace(/0$/,'')||'')}" ${calc?'disabled':''} aria-label="Middelværdi" style="width:100px"></td>
+  <td><input data-xf="sd" data-ci="${k}" inputmode="decimal" value="${esc(fmt(num(x.sd),d+1).replace(/0$/,'')||'')}" ${calc?'disabled':''} aria-label="SD" style="width:90px"></td>
+  <td class="sub" id="lr-${esc(c.id)}-${esc(l.id)}">${s?esc(limShort(s)):''}</td>
+  <td><input data-xf="codes" data-ci="${k}" value="${esc(x.codes||'')}" placeholder="QC${i+1}·${esc((c.name||a.name||'').toUpperCase().slice(0,4))}" aria-label="Importkode" style="width:120px"></td></tr>`}).join('')).join('');
+}
+function limShort(s){const L=limitsOf(s,runsOf(s.id)),d=s.dec??2;
+ if(!L)return s.lim==='calc'?'Beregnes efter 2 kørsler':'Angiv middelværdi og SD';
+ return `±2 SD: ${fmt(L.m-2*L.s,d)} – ${fmt(L.m+2*L.s,d)}${L.calc?` (af ${L.calc} kørsler)`:''}`;
 }
 function limTxt(a,L){
  if(!L)return a.lim==='calc'?'Grænserne beregnes, når der er mindst 2 kørsler.':'Angiv middelværdi og SD for at aktivere regelkontrollen.';
  const d=a.dec??2;return `±2 SD: ${fmt(L.m-2*L.s,d)} – ${fmt(L.m+2*L.s,d)} · ±3 SD: ${fmt(L.m-3*L.s,d)} – ${fmt(L.m+3*L.s,d)}${L.calc?` · beregnet af ${L.calc} kørsler: x̄ ${fmt(L.m,d+1)}, SD ${fmt(L.s,d+1)}`:''}`;
 }
 function setField(t){
- const a=S.analytes[cur.aid];if(!a)return;
- const f=t.dataset.f;let full=false;
- if(['name','unit','lot','codes'].includes(f))a[f]=t.value;
- else if(f==='mean'||f==='sd'){const v=num(t.value);a[f]=isFinite(v)?v:null}
- else if(f==='calcN'){const v=parseInt(t.value,10);if(v>=2)a.calcN=v}
- else if(f==='n'||f==='dec'){a[f]=+t.value;full=true}
+ const a=S.analytes[cur.aid];if(!a)return;ensureNorm(a);
+ const f=t.dataset.f;let full=false,lims=false;
+ if(t.dataset.cf){const c=a.comps.find(x=>x.id===t.dataset.ci);if(!c)return;
+  if(t.dataset.cf==='dec'){c.dec=+t.value;full=true}else{c[t.dataset.cf]=t.value;lims=t.dataset.cf==='name'}}
+ else if(t.dataset.lf){const l=a.levels.find(x=>x.id===t.dataset.li);if(!l)return;l.name=t.value;lims=true}
+ else if(t.dataset.xf){const c=a.comps.find(x=>x.id===t.dataset.ci),l=a.levels.find(x=>x.id===t.dataset.li);if(!c||!l)return;
+  const k=cellKey(c,l),x=a.cells[k]||(a.cells[k]={}),xf=t.dataset.xf;
+  if(xf==='mean'||xf==='sd'){const v=num(t.value);x[xf]=isFinite(v)?v:null}else x[xf]=t.value;
+  saveSoon(a);const s=SA(sidOf(a,c,l)),el=$('#lr-'+CSS.escape(c.id)+'-'+CSS.escape(l.id));if(el&&s)el.textContent=limShort(s);
+  $('#alist').innerHTML=alist();return}
+ else if(f==='name'){a.name=t.value;lims=true}
+ else if(f==='calcN'){const v=parseInt(t.value,10);if(v>=2){a.calcN=v;lims=true}}
+ else if(f==='n'){a.n=+t.value;full=true}
  else if(f==='chart'||f==='lim'){a[f]=t.value;full=true}
  else if(f==='grp'){if(t.value==='__new'){t.value=gOf(a);return moveDlg(a.id,true)}a.grp=t.value;delete cur.shut[t.value];full=true}
  else if(['zcol','rchart','each'].includes(f))a[f]=t.checked;
- else if(f==='ron'){a.rules[t.dataset.k].on=t.checked;a.profile='custom';full=true}
- else if(f==='ract'){a.rules[t.dataset.k].act=t.value;a.profile='custom'}
+ else if(f==='ron'||f==='ract'){a.rules=a.rules||{};const r=a.rules[t.dataset.k]||(a.rules[t.dataset.k]={on:false,act:'warn'});if(f==='ron'){r.on=t.checked;full=true}else r.act=t.value;a.profile='custom'}
  else if(f==='profile'){a.profile=t.value;if(PROFILES[t.value])a.rules=profRules(t.value);full=true}
  saveSoon(a);
  $('#alist').innerHTML=alist();
  if(full){$('#editor').innerHTML=editor(a);return}
- $('#edname').textContent=a.name;$('#edsheet').textContent=sheetName(a);
- $('#limtxt').textContent=limTxt(a,limitsOf(a,runsOf(a.id)));
+ $('#edname').textContent=a.name;
+ if(lims)$('#lims').innerHTML=limRows(a);
  $('#nav').innerHTML=navHTML();
+}
+function addPart(kind){
+ const a=S.analytes[cur.aid];if(!a)return;if(readOnly)return toast('Du har kun læseadgang.');ensureNorm(a);
+ if(kind==='comps'){const f=a.comps[0],c={id:'c'+uid(),name:'',unit:f?.unit||'',dec:f?.dec??2};
+  if(a.comps.length===1&&!f.name)f.name=a.name;
+  a.comps.push(c);a.levels.forEach(l=>{const src=a.cells[cellKey(f,l)];a.cells[cellKey(c,l)]={lot:src?.lot||''}})}
+ else{a.levels.forEach((l,i)=>{if(!l.name)l.name='Niveau '+(i+1)});const l={id:'l'+uid(),name:'Niveau '+(a.levels.length+1)};a.levels.push(l)}
+ put('analytes',a);render();
+ setTimeout(()=>{const el=kind==='comps'?$$('#editor [data-cf=name]').at(-1):$$('#editor [data-lf=name]').at(-1);el&&(el.focus(),el.select())},30);
+}
+function delPart(kind,pid){
+ const a=S.analytes[cur.aid];if(!a)return;ensureNorm(a);
+ const p=a[kind].find(x=>x.id===pid);if(!p||a[kind].length<2)return;
+ const ss=serOf(a.id).filter(s=>(kind==='comps'?s.cid:s.lid)===pid),runs=ss.flatMap(s=>runsOf(s.id));
+ const nm=kind==='comps'?(p.name||a.name):(p.name||'niveauet');
+ confirmDlg(kind==='comps'?'Fjern analyt?':'Fjern niveau?',`<p>${esc(nm)} fjernes fra ${esc(a.name)}${runs.length?`, og ${runs.length} ${runs.length===1?'kørsel':'kørsler'} slettes`:''}. QC-loggen bevares.${runs.length?' Det kan ikke fortrydes.':''}</p>`,'Fjern',()=>{
+  runs.forEach(r=>del('runs',r.id));a[kind]=a[kind].filter(x=>x.id!==pid);
+  Object.keys(a.cells).forEach(k=>{if(kind==='comps'?k.startsWith(pid+'_'):k.endsWith('_'+pid))delete a.cells[k]});
+  put('analytes',a);render()},true);
 }
 
 /* ---------- view: input ---------- */
@@ -556,7 +621,7 @@ function rowCells(a){
  return[fmt(p.mean,d+1),`<span class="zc ${cls}">${fmt(p.z,2)}</span>`,c.partial?`<span class="pill warn">${(inp.vals[a.id]||[]).slice(0,a.n).filter(x=>String(x??'').trim()).length} af ${a.n} udfyldt</span>`:pill(p.st,p.hit),c.partial?'':cls];
 }
 function inputGroups(){const o=groups().filter(g=>inGroup(g.id).length).map(g=>[g.id,g.name]);if(inGroup('').length)o.push(['','Uden mappe']);return o}
-const inputA=()=>inGroup(inp.gid);
+const inputA=()=>serInGroup(inp.gid);
 function vInput(){
  const opts=inputGroups();
  if(!opts.length)return `<div class="head"><div><h1>QC-input</h1></div></div><p class="empty">Opret en mappe og mindst én analyt under <a href="#analytter">Analytter og regler</a> først.</p>`;
@@ -588,7 +653,7 @@ function vInput(){
  </div></div>`;
 }
 function patchRow(aid){
- const a=S.analytes[aid];if(!a)return;const[m,z,s,cls]=rowCells(a);
+ const a=SA(aid);if(!a)return;const[m,z,s,cls]=rowCells(a);
  $('#m-'+CSS.escape(aid)).innerHTML=m;$('#z-'+CSS.escape(aid)).innerHTML=z;$('#s-'+CSS.escape(aid)).innerHTML=s;
  $('#row-'+CSS.escape(aid)).className=cls?'r-'+cls:'';
 }
@@ -619,7 +684,7 @@ function submitRun(force){
 /* ---------- rule-break dialog ---------- */
 let rq=[];
 function checkRules(runs){
- rq=[];runs.forEach(r=>{const a=S.analytes[r.aid];if(!a)return;const o=evalA(a).out.find(o=>o.r.id===r.id);if(o&&o.hit.length&&!r.logged)rq.push({a,r,o})});
+ rq=[];runs.forEach(r=>{const a=SA(r.aid);if(!a)return;const o=evalA(a).out.find(o=>o.r.id===r.id);if(o&&o.hit.length&&!r.logged)rq.push({a,r,o})});
  if(rq.length)ruleDlg(0);
 }
 function ruleDlg(i){
@@ -655,8 +720,8 @@ function ruleSave(i){
 /* ---------- view: kort ---------- */
 function vKort(){
  const A=analytes();if(!A.length)return `<div class="head"><div><h1>Kontrolkort</h1></div></div><p class="empty">Ingen analytter endnu. <a href="#analytter">Opret en analyt</a>.</p>`;
- if(!S.analytes[cur.kid])cur.kid=A[0].id;
- const a=S.analytes[cur.kid],ev=evalA(a),d=a.dec??2,L=ev.L,o=ev.out,l=o.at(-1),sec=secData(a,ev);
+ if(!SA(cur.kid))cur.kid=A[0].id;
+ const a=SA(cur.kid),ev=evalA(a),d=a.dec??2,L=ev.L,o=ev.out,l=o.at(-1),sec=secData(a,ev);
  const means=fin(o.map(x=>x.mean)),om=avg(means),os=sdv(means);
  const rulesTxt=RULES.filter(([k])=>a.rules?.[k]?.on).map(([k])=>`${k} ${a.rules[k].act==='rej'?'X':'A'}`).join(', ')||'ingen';
  const hasR=+a.n>1,secOn=a.rchart;
@@ -721,7 +786,7 @@ function secSVG(a,ev,w){
  return s+'</svg>';
 }
 function drawCharts(){
- $$('#main [data-chart]').forEach(el=>{const a=S.analytes[el.dataset.id];if(!a)return;const ev=evalA(a),w=Math.max(260,Math.floor(el.clientWidth||600));
+ $$('#main [data-chart]').forEach(el=>{const a=SA(el.dataset.id);if(!a)return;const ev=evalA(a),w=Math.max(260,Math.floor(el.clientWidth||600));
   el.innerHTML=el.dataset.chart==='lj'?ljSVG(a,ev,w):el.dataset.chart==='mini'?ljSVG(a,ev,w,true):secSVG(a,ev,w)});
 }
 let rz=0;const chartRO=new ResizeObserver(()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(drawCharts)});chartRO.observe($('#main'));
@@ -747,7 +812,7 @@ function vLog(){
  if(cur.logA)L=L.filter(x=>x.aid===cur.logA);
  return `<div class="head"><div><h1>QC-log</h1><p>Alle regelbrud med kommentar, korrigerende handling og beslutning. Imports noteres også her.</p></div>
  <label class="f" style="min-width:220px">Vis analyt<select id="logA" data-l="1"><option value="">Alle analytter</option>${A.map(a=>`<option value="${esc(a.id)}"${cur.logA===a.id?' selected':''}>${esc(a.name)}</option>`).join('')}</select></label></div>
- ${L.length?`<div class="scroll card"><table class="dt stack"><thead><tr><th>Registreret</th><th>Analyt</th><th>Kørsel</th><th>Regel</th><th>Status</th><th class="num">Værdi</th><th class="num">z</th><th style="min-width:200px">Kommentar</th><th>Korrigerende handling</th><th>Beslutning</th><th>Init.</th></tr></thead><tbody>${L.map(x=>`<tr class="${x.st==='rej'?'r-rej':x.st==='warn'?'r-warn':''}"><td>${esc(dDK(x.date))} ${esc(x.time||'')}</td><td><b>${esc(S.analytes[x.aid]?.name||x.an||'')}</b></td><td>${x.no?esc(x.no)+(x.runDate?` <span class="sub">${esc(dDK(x.runDate))}</span>`:''):''}</td><td>${esc(x.rule)}</td><td>${x.st==='info'?'<span class="pill">Import</span>':pill(x.st)}</td><td class="num">${esc(x.val||'')}</td><td class="num">${esc(x.z||'')}</td><td>${esc(x.cmt)}</td><td>${esc(x.act||'')}</td><td>${x.dec==='afvist'?'<b style="color:var(--rej)">Afvist</b>':x.dec==='godkendt'?'Godkendt':''}</td><td>${esc(x.init||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty card">Ingen indførsler endnu. Regelbrud fra QC-input og import havner her.</p>'}`;
+ ${L.length?`<div class="scroll card"><table class="dt stack"><thead><tr><th>Registreret</th><th>Analyt</th><th>Kørsel</th><th>Regel</th><th>Status</th><th class="num">Værdi</th><th class="num">z</th><th style="min-width:200px">Kommentar</th><th>Korrigerende handling</th><th>Beslutning</th><th>Init.</th></tr></thead><tbody>${L.map(x=>`<tr class="${x.st==='rej'?'r-rej':x.st==='warn'?'r-warn':''}"><td>${esc(dDK(x.date))} ${esc(x.time||'')}</td><td><b>${esc(SA(x.aid)?.name||x.an||'')}</b></td><td>${x.no?esc(x.no)+(x.runDate?` <span class="sub">${esc(dDK(x.runDate))}</span>`:''):''}</td><td>${esc(x.rule)}</td><td>${x.st==='info'?'<span class="pill">Import</span>':pill(x.st)}</td><td class="num">${esc(x.val||'')}</td><td class="num">${esc(x.z||'')}</td><td>${esc(x.cmt)}</td><td>${esc(x.act||'')}</td><td>${x.dec==='afvist'?'<b style="color:var(--rej)">Afvist</b>':x.dec==='godkendt'?'Godkendt':''}</td><td>${esc(x.init||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty card">Ingen indførsler endnu. Regelbrud fra QC-input og import havner her.</p>'}`;
 }
 
 /* ---------- view: import ---------- */
@@ -779,10 +844,10 @@ function impRows(){
 function impGroups(){
  const rows=impRows().filter(r=>r.aid&&isFinite(r.val)),groups=[];
  const open={};
- rows.forEach(r=>{const a=S.analytes[r.aid];const n=imp.group?+a.n||1:1;const k=r.aid+'|'+r.date;let g=open[k];
+ rows.forEach(r=>{const a=SA(r.aid);const n=imp.group?+a.n||1:1;const k=r.aid+'|'+r.date;let g=open[k];
   if(!g||g.vals.length>=n){g={aid:r.aid,date:r.date,time:r.time,op:r.op,vals:[],n};groups.push(g);open[k]=g}g.vals.push(r.val)});
  const base={};
- groups.forEach(g=>{const a=S.analytes[g.aid];if(!(g.aid in base))base[g.aid]=runsOf(g.aid);const no=(base[g.aid].at(-1)?.no||0)+1;g.no=no;const fake={id:'_i'+no,aid:g.aid,no,vals:g.vals,date:g.date};base[g.aid]=base[g.aid].concat([fake]);g.ev=evalRuns(a,base[g.aid]).out.at(-1)});
+ groups.forEach(g=>{const a=SA(g.aid);if(!(g.aid in base))base[g.aid]=runsOf(g.aid);const no=(base[g.aid].at(-1)?.no||0)+1;g.no=no;const fake={id:'_i'+no,aid:g.aid,no,vals:g.vals,date:g.date};base[g.aid]=base[g.aid].concat([fake]);g.ev=evalRuns(a,base[g.aid]).out.at(-1)});
  return groups;
 }
 function vImport(){
@@ -800,11 +865,11 @@ function vImport(){
   <section class="card"><div class="ch" style="flex-direction:column;align-items:flex-start;gap:2px"><h2>Kolonnetilknytning</h2><span>Huskes til næste import med samme kolonnenavne.</span></div>
   <table><thead><tr><th>Kolonne i fil</th><th>Betyder</th></tr></thead><tbody>${imp.headers.map((hh,i)=>`<tr><td class="mono">${esc(hh)}</td><td><select data-role="${i}" aria-label="${esc(hh)} betyder">${ROLES.map(([k,t])=>`<option value="${k}"${impRole(hh)===k?' selected':''}>${t}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></section>
   <section class="card"><div class="ch"><h2>Kobling af koder til analytter</h2></div>
-  ${keys.length?`<table><thead><tr><th>SampleID · Test</th><th>Går til analyt</th></tr></thead><tbody>${keys.map(k=>`<tr><td class="mono">${esc(k.key)}</td><td>${k.aid?esc(S.analytes[k.aid].name):`<select data-link="${esc(k.nk)}" data-raw="${esc(k.key)}" aria-label="Analyt for ${esc(k.key)}"><option value="">${imp.skip[k.nk]?'Springes over':'Ikke koblet – vælg'}</option>${A.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}<option value="_skip">Spring over</option></select>`}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Vælg hvilken kolonne der er QC-materiale og testkode.</p>'}</section>
+  ${keys.length?`<table><thead><tr><th>SampleID · Test</th><th>Går til analyt</th></tr></thead><tbody>${keys.map(k=>`<tr><td class="mono">${esc(k.key)}</td><td>${k.aid?esc(SA(k.aid).name):`<select data-link="${esc(k.nk)}" data-raw="${esc(k.key)}" aria-label="Analyt for ${esc(k.key)}"><option value="">${imp.skip[k.nk]?'Springes over':'Ikke koblet – vælg'}</option>${A.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}<option value="_skip">Spring over</option></select>`}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Vælg hvilken kolonne der er QC-materiale og testkode.</p>'}</section>
  </div>
  <section class="card" style="flex:1.7 1 520px;overflow:hidden;display:flex;flex-direction:column"><div class="ch"><div><h2>Forhåndsvisning${imp.name?' · '+esc(imp.name):''}</h2><span>${rows.length} rækker · ${G.reduce((s,g)=>s+g.vals.length,0)} resultater koblet · ${unl.length} kode${unl.length===1?'':'r'} kræver en beslutning${bad?` · ${bad} uden gyldigt tal`:''}</span></div>
   <label class="row"><input type="checkbox" id="igroup" ${imp.group?'checked':''}>Saml bestemmelser i én kørsel</label></div>
-  ${G.length?`<div class="scroll"><table class="stack" style="min-width:560px"><thead><tr><th>Dato</th><th>Analyt</th><th>Kørsel</th><th>Best.</th><th class="num">Resultat</th><th class="num">z</th><th>Kontrol</th></tr></thead><tbody>${G.map(g=>{const a=S.analytes[g.aid],d=a.dec??2,cls=g.ev.st==='rej'||g.ev.st==='warn'?g.ev.st:'';return `<tr class="${cls?'r-'+cls:''}"><td>${esc(dDK(g.date))} ${esc(g.time)}</td><td>${esc(a.name)}</td><td>${g.no}</td><td>${g.vals.length<g.n?`<span class="pill warn">${g.vals.length} af ${g.n}</span>`:g.vals.length}</td><td class="num">${esc(g.vals.map(v=>fmt(v,d)).join(' · '))}</td><td class="num"><span class="zc ${cls}">${fmt(g.ev.z,2)}</span></td><td>${pill(g.ev.st,g.ev.hit)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Ingen resultater er koblet til en analyt endnu.</p>'}
+  ${G.length?`<div class="scroll"><table class="stack" style="min-width:560px"><thead><tr><th>Dato</th><th>Analyt</th><th>Kørsel</th><th>Best.</th><th class="num">Resultat</th><th class="num">z</th><th>Kontrol</th></tr></thead><tbody>${G.map(g=>{const a=SA(g.aid),d=a.dec??2,cls=g.ev.st==='rej'||g.ev.st==='warn'?g.ev.st:'';return `<tr class="${cls?'r-'+cls:''}"><td>${esc(dDK(g.date))} ${esc(g.time)}</td><td>${esc(a.name)}</td><td>${g.no}</td><td>${g.vals.length<g.n?`<span class="pill warn">${g.vals.length} af ${g.n}</span>`:g.vals.length}</td><td class="num">${esc(g.vals.map(v=>fmt(v,d)).join(' · '))}</td><td class="num"><span class="zc ${cls}">${fmt(g.ev.z,2)}</span></td><td>${pill(g.ev.st,g.ev.hit)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Ingen resultater er koblet til en analyt endnu.</p>'}
   <div class="df" style="margin-top:auto;justify-content:space-between"><label class="row"><input type="checkbox" id="ilog" ${imp.toLog?'checked':''}>Skriv importen i QC-loggen</label><div class="btns"><button class="btn" data-act="icancel">Annullér</button><button class="btn pri" data-act="iadd" ${G.length?'':'disabled'}>Tilføj ${G.length} ${G.length===1?'kørsel':'kørsler'}</button></div></div>
  </section></div>`;
  return h;
@@ -852,7 +917,8 @@ function seed(){
   {name:'Kreatinin – L2',unit:'µmol/L',lot:'55120',dec:0,chart:'IMR',n:1,mean:480,sd:12,codes:'QC2·CREA',last:[505]}];
  let g=groups().find(x=>x.name==='Kemi');if(!g){g={id:uid(),name:'Kemi',order:Date.now(),sample:true};put('groups',g)}
  defs.forEach((d,ai)=>{
-  const a={...newAnalyte(g.id),name:d.name,unit:d.unit,lot:d.lot,dec:d.dec,chart:d.chart,n:d.n,mean:d.mean,sd:d.sd,codes:d.codes,order:Date.now()+ai,sample:true};
+  const {comps,levels,cells,...base}=newAnalyte(g.id);
+  const a={...base,name:d.name,unit:d.unit,lot:d.lot,dec:d.dec,chart:d.chart,n:d.n,mean:d.mean,sd:d.sd,codes:d.codes,order:Date.now()+ai,sample:true};
   put('analytes',a);
   dates.forEach((dt,i)=>{
    let v;if(d.fixed)v=d.fixed[i];else if(i===19)v=d.last;else if(i===18&&d.prev)v=d.prev;
@@ -1001,7 +1067,7 @@ function buildXlsx(opt={}){
  const lh=['Registreret','Tid','Analyt','Kørsel','Kørselsdato','Regel','Status','Værdi','z-score','Kommentar','Korrigerende handling','Beslutning','Initialer'];
  lh.forEach((h,c)=>lg.set(3,c,h,st(2,F.head)));
  Object.values(S.log).filter(x=>!pick||!x.aid||pick.has(x.aid)).sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach((x,i)=>{const r=4+i,fl=rowColor?fillOf(x.st):0;
-  [serial(x.date),x.time||'',S.analytes[x.aid]?.name||x.an||'',x.no??'',serial(x.runDate),x.rule||'',x.st==='info'?'Import':ST[x.st]||'',x.val||'',x.z||'',x.cmt||'',x.act||'',x.dec==='afvist'?'Afvist':x.dec==='godkendt'?'Godkendt':'',x.init||''].forEach((v,c)=>lg.set(r,c,v,st(c===6?fontOf(x.st):0,fl,c===0||c===4?NF.date:0,1,c===9||c===10)))});
+  [serial(x.date),x.time||'',SA(x.aid)?.name||x.an||'',x.no??'',serial(x.runDate),x.rule||'',x.st==='info'?'Import':ST[x.st]||'',x.val||'',x.z||'',x.cmt||'',x.act||'',x.dec==='afvist'?'Afvist':x.dec==='godkendt'?'Godkendt':'',x.init||''].forEach((v,c)=>lg.set(r,c,v,st(c===6?fontOf(x.st):0,fl,c===0||c===4?NF.date:0,1,c===9||c===10)))});
  if(withLog)sheets.push({name:'QC-log',xml:lg.xml([12,7,20,8,12,10,11,10,9,44,30,11,9],'',3)});
  // assemble
  let ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -1063,7 +1129,7 @@ function exportDlg(){
  <form class="db" id="xform">
   <fieldset><legend>Hvilke QC-analytter skal med?</legend>
    <div class="row"><button type="button" class="link" data-act="xall">Vælg alle</button><span class="hint">·</span><button type="button" class="link" data-act="xnone">Fravælg alle</button><span class="hint" id="xcount" style="margin-left:auto"></span></div>
-   <div class="box" style="max-height:44vh;overflow:auto">${[...groups().map(g=>[g.id,g.name]),['','Uden mappe']].map(([gid,gn])=>{const L=inGroup(gid);if(!L.length)return '';
+   <div class="box" style="max-height:44vh;overflow:auto">${[...groups().map(g=>[g.id,g.name]),['','Uden mappe']].map(([gid,gn])=>{const L=serInGroup(gid);if(!L.length)return '';
     return `<label class="row" style="padding:8px 12px;background:var(--sel);border-bottom:1px solid var(--line);cursor:pointer;font-weight:600"><input type="checkbox" name="xg" data-g="${esc(gid)}">${FOLDER}${esc(gn)}</label>`+L.map(a=>{const n=runsOf(a.id).length;return `<label class="row" style="padding:10px 12px 10px 36px;border-bottom:1px solid var(--line2);cursor:pointer"><input type="checkbox" name="xa" data-g="${esc(gid)}" value="${esc(a.id)}" ${on(a.id)?'checked':''}><span style="flex:1"><b>${esc(a.name)}</b> <span class="sub">${esc(CHARTS[a.chart]?.[0])}${a.unit?' · '+esc(a.unit):''}</span></span><span class="sub">${n} ${n===1?'kørsel':'kørsler'}</span></label>`}).join('')}).join('')}</div>
   </fieldset>
   <fieldset><legend>Ekstra ark</legend>
@@ -1129,9 +1195,11 @@ document.addEventListener('click',e=>{
  if(act==='seed')return seed();
  if(act==='sel'){cur.aid=id;render();return}
  if(act==='kort'){cur.kid=id;go('kort');render();return}
- if(act==='edit'){cur.aid=id;go('analytter');return}
- if(act==='delA'){const a=S.analytes[id];const n=runsOf(id).length;return confirmDlg('Slet analyt?',`<p>${esc(a.name)} og dens ${n} kørsler slettes. QC-loggen bevares. Det kan ikke fortrydes.</p>`,'Slet analyt',()=>{runsOf(id).forEach(r=>del('runs',r.id));del('analytes',id);cur.aid=null;render()},true)}
- if(act==='delR'){const r=S.runs[id];const a=S.analytes[r.aid];return confirmDlg('Slet kørsel?',`<p>Kørsel ${esc(r.no)} for ${esc(a?.name)} (${esc(dDK(r.date))}) slettes. Det kan ikke fortrydes.</p>`,'Slet kørsel',()=>{del('runs',id);render()},true)}
+ if(act==='edit'){cur.aid=SA(id)?.setId||id;go('analytter');return}
+ if(act==='delA'){const a=S.analytes[id];if(!a)return;const ss=serOf(id),runs=ss.flatMap(s=>runsOf(s.id));return confirmDlg('Slet analyt?',`<p>${esc(a.name)}${ss.length>1?` (${ss.length} kontrolkort)`:''} og ${runs.length} ${runs.length===1?'kørsel':'kørsler'} slettes. QC-loggen bevares. Det kan ikke fortrydes.</p>`,'Slet analyt',()=>{runs.forEach(r=>del('runs',r.id));del('analytes',id);cur.aid=null;render()},true)}
+ if(act==='cadd'||act==='ladd')return addPart(act==='cadd'?'comps':'levels');
+ if(act==='cdel'||act==='ldel')return delPart(act==='cdel'?'comps':'levels',id);
+ if(act==='delR'){const r=S.runs[id];const a=SA(r.aid);return confirmDlg('Slet kørsel?',`<p>Kørsel ${esc(r.no)} for ${esc(a?.name)} (${esc(dDK(r.date))}) slettes. Det kan ikke fortrydes.</p>`,'Slet kørsel',()=>{del('runs',id);render()},true)}
  if(act==='submit')return submitRun(false);
  if(act==='force'){closeDlg();return submitRun(true)}
  if(act==='clearI'){inp={...inp,vals:{},cmt:{}};$('#ierr')&&($('#ierr').innerHTML='');render();return}
@@ -1153,14 +1221,14 @@ dlg.addEventListener('change',e=>{const t=e.target;
 const main=$('#main');
 main.addEventListener('input',e=>{
  const t=e.target;
- if(t.dataset.f&&t.type!=='radio'&&t.tagName!=='SELECT'&&t.type!=='checkbox')return setField(t);
+ if((t.dataset.f||t.dataset.cf||t.dataset.lf||t.dataset.xf)&&t.type!=='radio'&&t.tagName!=='SELECT'&&t.type!=='checkbox')return setField(t);
  if(t.dataset.v){const a=t.dataset.v;(inp.vals[a]||(inp.vals[a]=[]))[+t.dataset.j]=t.value;patchRow(a);return}
  if(t.dataset.c){inp.cmt[t.dataset.c]=t.value;return}
  if(t.dataset.i){inp[t.dataset.i]=t.value;return}
 });
 main.addEventListener('change',e=>{
  const t=e.target;
- if(t.dataset.f&&(t.type==='radio'||t.tagName==='SELECT'||t.type==='checkbox'))return setField(t);
+ if((t.dataset.f||t.dataset.cf)&&(t.type==='radio'||t.tagName==='SELECT'||t.type==='checkbox'))return setField(t);
  if(t.dataset.i){inp[t.dataset.i]=t.value;return}
  if(t.id==='i-gid'){inp.gid=t.value;$('#ierr')&&($('#ierr').innerHTML='');render();return}
  if(t.dataset.rc){const r=S.runs[t.dataset.rc];if(r&&r.cmt!==t.value.trim())put('runs',{...r,cmt:t.value.trim()});return}
@@ -1168,7 +1236,7 @@ main.addEventListener('change',e=>{
  if(t.dataset.s){const k=t.dataset.s;saveSettings({[k]:t.type==='checkbox'?t.checked:t.value.trim()});$('#labname').textContent=set_().lab?'— '+set_().lab:'';$('#nav').innerHTML=navHTML();return}
  if(t.id==='ifile'&&t.files[0]){const f=t.files[0];f.text().then(x=>loadImport(x,f.name,'file'));return}
  if(t.dataset.role!=null&&imp){imp.roles[imp.headers[+t.dataset.role]]=t.value;render();return}
- if(t.dataset.link&&imp){const v=t.value,k=t.dataset.link;if(v==='_skip')imp.skip[k]=true;else if(v){const a=S.analytes[v];a.codes=[a.codes,t.dataset.raw].filter(Boolean).join(', ');put('analytes',a)}render();return}
+ if(t.dataset.link&&imp){const v=t.value,k=t.dataset.link;if(v==='_skip')imp.skip[k]=true;else if(v){const s=SA(v),a=s&&S.analytes[s.setId];if(a){ensureNorm(a);const x=a.cells[s.cid+'_'+s.lid]||(a.cells[s.cid+'_'+s.lid]={});x.codes=[x.codes,t.dataset.raw].filter(Boolean).join(', ');put('analytes',a)}}render();return}
  if(t.id==='igroup'&&imp){imp.group=t.checked;render();return}
  if(t.id==='ilog'&&imp){imp.toLog=t.checked;return}
 });
@@ -1190,7 +1258,7 @@ function start(saved){
   COLS.forEach(c=>db.collection(c).onSnapshot(snap=>{
    const o={};snap.docs.forEach(x=>{const v=clone(x.data()||{});v.id=x.id;o[x.id]=v});
    if(c==='analytes')for(const id in timers)if(S.analytes[id])o[id]=S.analytes[id];
-   const same=got[c]&&stable(o)===stable(S[c]);S[c]=o;const was=ready();got[c]=true;
+   const same=got[c]&&stable(o)===stable(S[c]);S[c]=o;dirty();const was=ready();got[c]=true;
    if(!snap.metadata.fromCache)fresh[c]=true;
    if(ready()&&COLS.every(k=>fresh[k]))clearTimeout(to);
    if(!same||!was||(c==='analytes'&&fresh[c]))requestRender();
