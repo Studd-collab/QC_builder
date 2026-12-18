@@ -206,7 +206,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 <header class="top">
  <div class="brand">
   <svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="#0F6CBD"/><polyline points="3.5,10 6,7 8.5,9 12.5,4.5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  <span>QC Chart Builder <small id="labname">— Klinisk biokemi QC</small></span>
+  <span>QC Chart Builder <small id="labname"></small></span>
  </div>
  <span class="sync" id="sync"><i></i><span>Indlæser…</span></span>
  <claude-share></claude-share>
@@ -369,7 +369,7 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!typing()){pen
 function render(){
  pend=false;
  const st=set_();
- $('#labname').textContent='— '+(st.lab||'Klinisk biokemi QC');
+ $('#labname').textContent=st.lab?'— '+st.lab:'';
  $('#nav').innerHTML=navHTML();syncInfo();
  const m=$('#main');
  if(!ready()){m.innerHTML='<p class="empty">Indlæser QC-data…</p>';return}
@@ -489,8 +489,8 @@ function vInput(){
  if(!A.length)return `<div class="head"><div><h1>QC-input</h1></div></div><p class="empty">Opret mindst én analyt under <a href="#analytter">Analytter og regler</a> først.</p>`;
  const maxN=Math.max(2,...A.map(a=>+a.n||1)),st=set_();
  const nextNo=Math.max(0,...Object.values(S.runs).map(r=>r.no||0))+1;
- const instr=(st.instr||'Analysator 1, Analysator 2').split(',').map(s=>s.trim()).filter(Boolean);
- if(!inp.instr)inp.instr=instr[0]||'';
+ const instr=String(st.instr||'').split(',').map(s=>s.trim()).filter(Boolean);
+ if(!instr.includes(inp.instr))inp.instr=instr[0]||'';
  const rows=A.map(a=>{const[m,z,s,cls]=rowCells(a);
   return `<tr id="row-${esc(a.id)}" class="${cls?'r-'+cls:''}"><td><b>${esc(a.name)}</b></td><td>${esc(a.unit)}</td><td>${esc(a.lot)}</td><td class="num" style="text-align:center">${esc(a.n)}</td>${
    Array.from({length:maxN},(_,j)=>j<a.n?`<td><input class="cell" inputmode="decimal" id="v-${esc(a.id)}-${j}" data-v="${esc(a.id)}" data-j="${j}" value="${esc((inp.vals[a.id]||[])[j]||'')}" aria-label="${esc(a.name)} resultat ${j+1}" autocomplete="off"></td>`:'<td><div class="off">bruges ikke</div></td>').join('')
@@ -502,7 +502,7 @@ function vInput(){
   <label class="f">Dato<input class="cell l" type="date" id="i-date" data-i="date" value="${esc(inp.date)}"></label>
   <label class="f">Tidspunkt<input class="cell l" type="time" id="i-time" data-i="time" value="${esc(inp.time)}"></label>
   <label class="f">Operatør (initialer)<input class="cell l" id="i-init" data-i="init" value="${esc(inp.init)}" maxlength="6" autocomplete="off"></label>
-  <label class="f">Instrument<select class="cell l" id="i-instr" data-i="instr">${instr.map(x=>`<option${x===inp.instr?' selected':''}>${esc(x)}</option>`).join('')}</select></label>
+  <label class="f">Analysegruppe<select class="cell l" id="i-instr" data-i="instr">${instr.length?instr.map(x=>`<option${x===inp.instr?' selected':''}>${esc(x)}</option>`).join(''):'<option value="">Ingen – tilføj under Indstillinger</option>'}</select></label>
  </div>
  <div class="scroll card"><table class="dt it" style="min-width:${760+maxN*100}px"><thead><tr><th>Analyt</th><th>Enhed</th><th>Lot</th><th>Best.</th>${Array.from({length:maxN},(_,j)=>`<th>Resultat ${j+1}</th>`).join('')}<th class="num">Middel</th><th class="num">z-score</th><th>Kontrol</th><th>Bemærkning</th></tr></thead><tbody>${rows}</tbody></table></div>
  <div id="ierr"></div>
@@ -754,9 +754,9 @@ function vSettings(){
  const st=set_();
  return `<div class="head"><div><h1>Indstillinger</h1><p>Navne og valg, der gælder hele projektmappen.</p></div></div>
  <section class="card" style="padding:20px;display:flex;flex-direction:column;gap:16px;max-width:760px">
-  <div class="g2"><label class="f">Laboratorium / titel<input id="s-lab" data-s="lab" value="${esc(st.lab||'Klinisk biokemi QC')}"></label>
+  <div class="g2"><label class="f">Klinisk afdeling<input id="s-lab" data-s="lab" value="${esc(st.lab||'')}" placeholder="fx Klinisk Biokemisk Afdeling"></label>
   <label class="f">Filnavn til Excel<input id="s-wb" data-s="wb" value="${esc(st.wb||'QC_projektmappe')}"></label></div>
-  <label class="f">Instrumenter (adskil med komma)<input id="s-instr" data-s="instr" value="${esc(st.instr||'Analysator 1, Analysator 2')}"></label>
+  <label class="f">Analysegrupper – afdelingens laboratorier (adskil med komma)<input id="s-instr" data-s="instr" value="${esc(st.instr||'')}" placeholder="fx Kemi, Hæmatologi, Immunologi"></label>
   <label class="row"><input type="checkbox" id="s-row" data-s="rowColor" ${st.rowColor!==false?'checked':''}>Farv hele rækken ved regelbrud, ikke kun værdien</label>
   <p class="hint">${mode==='db'?'Data gemmes i Claude og deles med dem, du deler appen med. Personer med læseadgang kan se, men ikke ændre data.':'Data gemmes kun i denne browser. Åbn appen på claude.ai for at gemme i Claude og dele med kolleger.'}</p>
  </section>
@@ -784,14 +784,14 @@ function seed(){
   dates.forEach((dt,i)=>{
    let v;if(d.fixed)v=d.fixed[i];else if(i===19)v=d.last;else if(i===18&&d.prev)v=d.prev;
    else{const m=d.mean+gauss()*d.sd*.8;v=Array.from({length:d.n},()=>+(m+gauss()*d.sd*.3).toFixed(d.dec))}
-   const r={id:uid()+ai+i,aid:a.id,no:i+1,date:dt,time:'07:5'+ai,init:ini[i%3],instr:'Analysator 1',vals:v,cmt:'',ts:Date.now()+i,sample:true};
+   const r={id:uid()+ai+i,aid:a.id,no:i+1,date:dt,time:'07:5'+ai,init:ini[i%3],instr:'Kemi',vals:v,cmt:'',ts:Date.now()+i,sample:true};
    if(d.fixed&&i===6)Object.assign(r,{cmt:'Godkendt. Hold øje med næste kørsler.',dec:'godkendt',logged:true});
    if(d.fixed&&i===13)Object.assign(r,{cmt:'Kørsel afvist. Rekalibreret, patientprøver genkørt.',dec:'afvist',logged:true});
    put('runs',r);
    if(r.logged)put('log',{id:uid()+'l'+i,ts:Date.parse(dt+'T08:30')||Date.now(),date:dt,time:'08:30',aid:a.id,an:a.name,runId:r.id,no:r.no,runDate:dt,rule:i===6?'1-2s':'1-3s',st:i===6?'warn':'rej',val:fmt(avg(v),3),z:fmt((avg(v)-d.mean)/d.sd,2),cmt:r.cmt,act:i===6?ACTIONS[0]:ACTIONS[2],dec:r.dec,init:r.init,sample:true});
   });
  });
- saveSettings({lab:set_().lab||'Klinisk biokemi QC 2027',wb:set_().wb||'QC_Biokemi_2027'});
+ saveSettings({lab:set_().lab||'Klinisk Biokemisk Afdeling',wb:set_().wb||'QC_Biokemi_2027',instr:set_().instr||'Kemi'});
  cur.aid=null;toast('Eksempeldata indlæst – kun til demonstration.');render();
 }
 
@@ -1013,7 +1013,7 @@ async function exportExcel(){
  if(await saveFile(name,new Blob([bytes]))){const d=new Date();saveSettings({lastExport:`${dDK(today())} ${nowT()}`});toast('Excel-projektmappen er gemt.');$('#nav').innerHTML=navHTML()}
 }
 async function exportCSV(){
- const A=analytes(),rows=[['Analyt','Enhed','Lot','Kørsel','Dato','Tid','Initialer','Instrument','Resultater','Middel','z-score','Regel','Status','Kommentar']];
+ const A=analytes(),rows=[['Analyt','Enhed','Lot','Kørsel','Dato','Tid','Initialer','Analysegruppe','Resultater','Middel','z-score','Regel','Status','Kommentar']];
  A.forEach(a=>evalA(a).out.forEach(o=>rows.push([a.name,a.unit,a.lot,o.r.no,dDK(o.r.date),o.r.time||'',o.r.init||'',o.r.instr||'',o.v.map(x=>fmt(x,a.dec)).join(' | '),fmt(o.mean,(a.dec??2)+1),fmt(o.z,2),o.hit.join(', '),ST[o.st]||'',o.r.cmt||''])));
  const csv='\uFEFF'+rows.map(r=>r.map(v=>{v=String(v??'').replace(/−/g,'-');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\r\n');
  if(await saveFile((set_().wb||'QC')+'_kørsler.csv',csv))toast('CSV-filen er gemt.');
@@ -1074,7 +1074,7 @@ main.addEventListener('change',e=>{
  if(t.dataset.i){inp[t.dataset.i]=t.value;return}
  if(t.dataset.rc){const r=S.runs[t.dataset.rc];if(r&&r.cmt!==t.value.trim())put('runs',{...r,cmt:t.value.trim()});return}
  if(t.id==='logA'){cur.logA=t.value;render();return}
- if(t.dataset.s){const k=t.dataset.s;saveSettings({[k]:t.type==='checkbox'?t.checked:t.value.trim()});$('#labname').textContent='— '+(set_().lab||'');$('#nav').innerHTML=navHTML();return}
+ if(t.dataset.s){const k=t.dataset.s;saveSettings({[k]:t.type==='checkbox'?t.checked:t.value.trim()});$('#labname').textContent=set_().lab?'— '+set_().lab:'';$('#nav').innerHTML=navHTML();return}
  if(t.id==='ifile'&&t.files[0]){const f=t.files[0];f.text().then(x=>loadImport(x,f.name,'file'));return}
  if(t.dataset.role!=null&&imp){imp.roles[imp.headers[+t.dataset.role]]=t.value;render();return}
  if(t.dataset.link&&imp){const v=t.value,k=t.dataset.link;if(v==='_skip')imp.skip[k]=true;else if(v){const a=S.analytes[v];a.codes=[a.codes,t.dataset.raw].filter(Boolean).join(', ');put('analytes',a)}render();return}
