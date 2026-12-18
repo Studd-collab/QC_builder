@@ -9,6 +9,7 @@ Her gemmes data i Claude og deles med dem, appen er delt med. Åbnes `index.html
 
 ## Funktioner
 
+- **Mapper** – hvert laboratorium i afdelingen (analysegruppe, fx Porfyri) får sin egen mappe, og laboratoriets QC-analytter oprettes i mappen.
 - **Analytter og regler** – korttype (Levey-Jennings, I – MR, X̄ – R, X̄ – S), 1–6 bestemmelser pr. kørsel, fast target eller grænser beregnet af de første N kørsler, og Westgard-reglerne 1-2s, 1-3s, 2-2s, R-4s, 4-1s og 10x sat til advarsel eller afvisning.
 - **QC-input** – indtast resultaterne fra papirskemaet. Middel, z-score og regelkontrol opdateres, mens du taster.
 - **Regelbrud** – en dialog kræver kommentar, korrigerende handling og beslutning, som gemmes i QC-loggen.
