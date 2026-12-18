@@ -589,7 +589,7 @@ function vKort(){
  const hasR=+a.n>1,secOn=a.rchart;
  const head=`<tr><th>Kørsel</th><th>Dato</th><th>Init.</th>${Array.from({length:a.n},(_,j)=>`<th class="num">Best. ${j+1}</th>`).join('')}${a.n>1?'<th class="num">Middel</th>':''}${hasR?'<th class="num">Range</th>':''}${a.zcol?'<th class="num">z-score</th>':''}<th>Regel</th><th>Status</th><th style="min-width:220px">Kommentar / korrigerende handling</th><th><span class="sr" style="position:absolute;left:-9999px">Slet</span></th></tr>`;
  const rows=o.map(x=>{const cls=x.st==='rej'||x.st==='warn'?x.st:'';const r=x.r;
-  return `<tr class="${cls&&set_().rowColor!==false?'r-'+cls:''}"><td>${esc(r.no)}</td><td>${esc(dDK(r.date))}</td><td>${esc(r.init)}</td>${Array.from({length:a.n},(_,j)=>`<td class="num">${fmt(x.v[j],d)}</td>`).join('')}${a.n>1?`<td class="num">${fmt(x.mean,d+1)}</td>`:''}${hasR?`<td class="num">${fmt(x.rng,d)}</td>`:''}${a.zcol?`<td class="num"><span class="zc ${cls}">${fmt(x.z,2)}</span></td>`:''}<td>${esc(x.hit.join(', '))}</td><td>${x.st==='ok'?'<b style="color:var(--ok)">OK</b>':x.st==='none'?'–':pill(x.st)}${x.hit.length&&!r.logged?` <button class="link" data-act="rlog" data-id="${esc(r.id)}">Registrér</button>`:''}</td><td><input data-rc="${esc(r.id)}" id="rc-${esc(r.id)}" value="${esc(r.cmt||'')}" aria-label="Kommentar til kørsel ${esc(r.no)}" style="min-height:28px;font-size:13px"></td><td><button class="btn sm" data-act="delR" data-id="${esc(r.id)}" aria-label="Slet kørsel ${esc(r.no)}" title="Slet kørsel">×</button></td></tr>`}).join('');
+  return `<tr class="${cls?'r-'+cls:''}"><td>${esc(r.no)}</td><td>${esc(dDK(r.date))}</td><td>${esc(r.init)}</td>${Array.from({length:a.n},(_,j)=>`<td class="num">${fmt(x.v[j],d)}</td>`).join('')}${a.n>1?`<td class="num">${fmt(x.mean,d+1)}</td>`:''}${hasR?`<td class="num">${fmt(x.rng,d)}</td>`:''}${a.zcol?`<td class="num"><span class="zc ${cls}">${fmt(x.z,2)}</span></td>`:''}<td>${esc(x.hit.join(', '))}</td><td>${x.st==='ok'?'<b style="color:var(--ok)">OK</b>':x.st==='none'?'–':pill(x.st)}${x.hit.length&&!r.logged?` <button class="link" data-act="rlog" data-id="${esc(r.id)}">Registrér</button>`:''}</td><td><input data-rc="${esc(r.id)}" id="rc-${esc(r.id)}" value="${esc(r.cmt||'')}" aria-label="Kommentar til kørsel ${esc(r.no)}" style="min-height:28px;font-size:13px"></td><td><button class="btn sm" data-act="delR" data-id="${esc(r.id)}" aria-label="Slet kørsel ${esc(r.no)}" title="Slet kørsel">×</button></td></tr>`}).join('');
  return `<div class="xl" style="display:flex;flex-direction:column;gap:20px">
  <div class="sheets" role="toolbar" aria-label="Vælg analyt">${A.map(x=>`<button data-act="kort" data-id="${esc(x.id)}" aria-pressed="${x.id===a.id}">${esc(sheetName(x))}</button>`).join('')}</div>
  <div class="head"><div><h1>${esc(a.name)} · ${esc(CHARTS[a.chart]?.[0])}</h1><p>${['Enkelt','Dobbelt','Tripel'][a.n-1]||a.n+'-dobbelt'}bestemmelse · ${a.lim==='calc'?'Beregnede grænser':'Fast target'} · Regler: ${esc(rulesTxt)}</p></div>
@@ -757,7 +757,6 @@ function vSettings(){
   <div class="g2"><label class="f">Klinisk afdeling<input id="s-lab" data-s="lab" value="${esc(st.lab||'')}" placeholder="fx Klinisk Biokemisk Afdeling"></label>
   <label class="f">Filnavn til Excel<input id="s-wb" data-s="wb" value="${esc(st.wb||'QC_projektmappe')}"></label></div>
   <label class="f">Analysegrupper – afdelingens laboratorier (adskil med komma)<input id="s-instr" data-s="instr" value="${esc(st.instr||'')}" placeholder="fx Kemi, Hæmatologi, Immunologi"></label>
-  <label class="row"><input type="checkbox" id="s-row" data-s="rowColor" ${st.rowColor!==false?'checked':''}>Farv hele rækken ved regelbrud, ikke kun værdien</label>
   <p class="hint">${mode==='db'?'Data gemmes i Claude og deles med dem, du deler appen med. Personer med læseadgang kan se, men ikke ændre data.':'Data gemmes kun i denne browser. Åbn appen på claude.ai for at gemme i Claude og dele med kolleger.'}</p>
  </section>
  <section class="card" style="padding:20px;display:flex;flex-direction:column;gap:12px;max-width:760px">
@@ -838,7 +837,7 @@ function buildXlsx(opt={}){
  const X=styler(),{st,F,NF}=X,files={},sheets=[],charts=[];
  const nfD=d=>NF['d'+Math.max(0,Math.min(4,d))];
  const fillOf=s=>s==='rej'?F.rej:s==='warn'?F.warn:s==='ok'?F.ok:0,fontOf=s=>s==='rej'?7:s==='warn'?6:s==='ok'?5:1;
- const rowColor=set_().rowColor!==false,A=analytes().filter(a=>!pick||pick.has(a.id)),names={};
+ const rowColor=opt.rowColor??set_().rowColor!==false,A=analytes().filter(a=>!pick||pick.has(a.id)),names={};
  const uniq=n=>{let b=n.slice(0,31),k=b,i=2;while(names[k.toLowerCase()])k=b.slice(0,28)+' ('+i+++')';names[k.toLowerCase()]=1;return k};
  uniq('Oversigt');uniq('QC-log');
  // overview
@@ -996,6 +995,9 @@ function exportDlg(){
    <label class="row"><input type="checkbox" id="x-ov" ${pre?.ov===false?'':'checked'}>Oversigtsark med de valgte analytter</label>
    <label class="row"><input type="checkbox" id="x-log" ${pre?.log===false?'':'checked'}>QC-log for de valgte analytter</label>
   </fieldset>
+  <fieldset><legend>Farver</legend>
+   <label class="row"><input type="checkbox" id="x-row" ${(pre?.rowColor??set_().rowColor!==false)?'checked':''}>Farv hele rækken ved regelbrud, ikke kun værdien</label>
+  </fieldset>
   <p id="x-err" class="hint" style="color:var(--rej)"></p>
  </form>
  <div class="df"><button class="btn" data-act="close">Annullér</button><button class="btn pri" data-act="xsave">Gem Excel-fil</button></div>`);
@@ -1005,7 +1007,7 @@ function xCount(){const all=$$('#xform input[name=xa]'),n=all.filter(c=>c.checke
 async function exportExcel(){
  const ids=$$('#xform input[name=xa]').filter(c=>c.checked).map(c=>c.value);
  if(!ids.length){$('#x-err').textContent='Vælg mindst én analyt.';return}
- const opt={ids,ov:$('#x-ov').checked,log:$('#x-log').checked};
+ const opt={ids,ov:$('#x-ov').checked,log:$('#x-log').checked,rowColor:$('#x-row').checked};
  try{localStorage.setItem(XSEL,JSON.stringify({...opt,known:analytes().map(a=>a.id)}))}catch{}
  let bytes;try{bytes=buildXlsx(opt)}catch(e){console.error(e);toast('Excel-filen kunne ikke dannes.');return}
  closeDlg();
