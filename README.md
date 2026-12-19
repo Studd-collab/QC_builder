@@ -18,7 +18,8 @@ Her gemmes data i Claude og deles med dem, appen er delt med. Åbnes `index.html
 - **Oversigt** – status for alle analytter og regelbrud, der mangler logindførsel.
 - **Importér** – CSV/TXT-eksport fra instrumentet. Kolonner og instrumentkoder (fx `QC1·GLU`) kobles til analytter.
 - **Generér Excel** – vælg hvilke analytter der skal med, og om alle kørsler eller kun de seneste N skal med. Filen får oversigtsark, ét ark pr. analyt med formler og to kort, og QC-log.
-- **Indtastning i Excel** – oversigtsarket har gule felter til nye kørsler (dato, initialer og resultater for alle QC'er). Resultaterne lægges automatisk ind i hvert QC-ark med middel, z-score og Westgard-regler, kontrolkortene vokser med, og oversigten opdateres. Kræver Excel 2010 eller nyere.
+- **Indtastning i Excel** – oversigtsarket har gule felter til nye kørsler, opbygget som QC-input i appen: dato, tid og initialer, og pr. QC (grupperet efter analysegruppe) resultater og kommentar. z-score og status vises med det samme ved siden af resultaterne. Alt lægges automatisk ind i hvert QC-ark med middel, z-score og Westgard-regler, kontrolkortene vokser med, og oversigten opdateres. Kræver Excel 2010 eller nyere.
+- **Kontrolkort i Excel** – Levey-Jennings-kortene har farvede bånd: grøn ±1 SD, gul 1–2 SD og rød 2–3 SD, og akselinjerne ligger på hver SD. Advarsler og afvisninger markeres med gul og rød. Range/S/MR-kortet viser en grøn zone under ØKG. Kolonnebredderne tilpasses, så al tekst kan læses.
 
 ## Opdatering
 
