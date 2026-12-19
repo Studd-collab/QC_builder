@@ -18,6 +18,7 @@ Her gemmes data i Claude og deles med dem, appen er delt med. Åbnes `index.html
 - **Oversigt** – status for alle analytter og regelbrud, der mangler logindførsel.
 - **Importér** – CSV/TXT-eksport fra instrumentet. Kolonner og instrumentkoder (fx `QC1·GLU`) kobles til analytter.
 - **Generér Excel** – vælg hvilke analytter der skal med, og om alle kørsler eller kun de seneste N skal med. Filen får oversigtsark, ét ark pr. analyt med formler og to kort, og QC-log.
+- **Indtastning i Excel** – oversigtsarket har gule felter til nye kørsler (dato, initialer og resultater for alle QC'er). Resultaterne lægges automatisk ind i hvert QC-ark med middel, z-score og Westgard-regler, kontrolkortene vokser med, og oversigten opdateres. Kræver Excel 2010 eller nyere.
 
 ## Opdatering
 
