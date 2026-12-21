@@ -393,7 +393,7 @@ const NAV=[
 function navHTML(){
  const open=unresolved().length,st=set_();
  return NAV.map(([k,t,ic])=>`<a href="#${k}"${cur.view===k?' aria-current="page"':''}><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ic}</svg>${t}${k==='oversigt'&&open?`<span class="badge" title="Regelbrud uden logindførsel">${open}</span>`:''}</a>`).join('')
- +`<div class="wb"><b>Projektmappe</b><span>${esc((st.wb||'QC_projektmappe')+((()=>{try{return JSON.parse(localStorage.getItem(LS+'.excel')||'{}').vba===false}catch{return false}})()?'.xlsx':'.xlsm'))}</span><span>${analytes().length} analytter · ${Object.keys(S.runs).length} kørsler</span>${st.lastExport?`<span>Seneste eksport: ${esc(st.lastExport)}</span>`:''}</div>`;
+ +`<div class="wb"><b>Projektmappe</b><span>${esc((st.wb||'QC_projektmappe')+((()=>{try{return JSON.parse(localStorage.getItem(LS+'.excel')||'{}').vba===false}catch{return false}})()?'.xlsx':'.xlsm (i .zip)'))}</span><span>${analytes().length} analytter · ${Object.keys(S.runs).length} kørsler</span>${st.lastExport?`<span>Seneste eksport: ${esc(st.lastExport)}</span>`:''}</div>`;
 }
 function syncInfo(force){
  const el=$('#sync');if(!el)return;
@@ -1819,7 +1819,7 @@ function exportDlg(){
     return `<label class="row" style="padding:8px 12px;background:var(--sel);border-bottom:1px solid var(--line);cursor:pointer;font-weight:600"><input type="checkbox" name="xg" data-g="${esc(gid)}">${FOLDER}${esc(gn)}</label>`+L.map(a=>{const n=runsOf(a.id).length;return `<label class="row" style="padding:10px 12px 10px 36px;border-bottom:1px solid var(--line2);cursor:pointer"><input type="checkbox" name="xa" data-g="${esc(gid)}" value="${esc(a.id)}" ${on(a.id)?'checked':''}><span style="flex:1"><b>${esc(a.name)}</b> <span class="sub">${esc(CHARTS[a.chart]?.[0])}${a.unit?' · '+esc(a.unit):''}</span></span><span class="sub">${n} ${n===1?'kørsel':'kørsler'}</span></label>`}).join('')}).join('')}</div>
   </fieldset>
   <fieldset><legend>Ekstra ark</legend>
-   <label class="row"><input type="checkbox" id="x-vba" ${pre?.vba===false?'':'checked'}>Knap til indtastning af nye resultater (makro – filen gemmes som .xlsm)</label>
+   <label class="row"><input type="checkbox" id="x-vba" ${pre?.vba===false?'':'checked'}>Knap til indtastning af nye resultater (makro – .xlsm-filen gemmes i en .zip)</label>
    <label class="row"><input type="checkbox" id="x-ov" ${pre?.ov===false?'':'checked'}>Oversigtsark med status for hver QC</label>
    <label class="row"><input type="checkbox" id="x-log" ${pre?.log===false?'':'checked'}>QC-log for de valgte analytter</label>
   </fieldset>
@@ -1845,8 +1845,14 @@ async function exportExcel(){
  try{localStorage.setItem(XSEL,JSON.stringify({...opt,known:analytes().map(a=>a.id)}))}catch{}
  let bytes;try{bytes=buildXlsx(opt)}catch(e){console.error(e);toast('Excel-filen kunne ikke dannes.');return}
  closeDlg();
- const name=(set_().wb||'QC_projektmappe').replace(/[\\\/:*?"<>|]/g,'_')+(opt.vba?'.xlsm':'.xlsx');
- if(await saveFile(name,new Blob([bytes]))){const d=new Date();saveSettings({lastExport:`${dDK(today())} ${nowT()}`});toast('Excel-projektmappen er gemt.');$('#nav').innerHTML=navHTML()}
+ const base=(set_().wb||'QC_projektmappe').replace(/[\\\/:*?"<>|]/g,'_');
+ // a workbook with macros (.xlsm) cannot be downloaded as such here, so it goes in a .zip with a short how-to
+ const file=opt.vba?{name:base+'.zip',data:new Blob([xlsmZip(base,bytes)])}:{name:base+'.xlsx',data:new Blob([bytes])};
+ if(await saveFile(file.name,file.data)){saveSettings({lastExport:`${dDK(today())} ${nowT()}`});toast(opt.vba?'Excel-filen er gemt i en zip-fil. Pak den ud og åbn '+base+'.xlsm.':'Excel-projektmappen er gemt.');$('#nav').innerHTML=navHTML()}
+}
+function xlsmZip(base,bytes){
+ const howto=`Sådan åbner du ${base}.xlsm\r\n\r\n1. Højreklik på zip-filen > Egenskaber > sæt flueben i "Fjern blokering" > OK.\r\n   (Gør det før du pakker ud, ellers blokerer Windows makroerne i Excel-filen.)\r\n2. Højreklik på zip-filen > Udpak alle.\r\n3. Åbn ${base}.xlsm og klik på "Aktivér indhold", hvis Excel spørger.\r\n4. Brug knappen "Indtast QC-resultater" på QC-arkene til nye kørsler.\r\n`;
+ return zip([[base+'.xlsm',bytes],['Læs mig.txt','\uFEFF'+howto]]);
 }
 async function exportCSV(){
  const A=analytes(),rows=[['Analyt','Enhed','Lot','Kørsel','Dato','Tid','Initialer','Analysegruppe','Resultater','Middel','z-score','Regel','Status','Kommentar']];
