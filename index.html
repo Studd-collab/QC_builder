@@ -393,7 +393,7 @@ const NAV=[
 function navHTML(){
  const open=unresolved().length,st=set_();
  return NAV.map(([k,t,ic])=>`<a href="#${k}"${cur.view===k?' aria-current="page"':''}><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ic}</svg>${t}${k==='oversigt'&&open?`<span class="badge" title="Regelbrud uden logindførsel">${open}</span>`:''}</a>`).join('')
- +`<div class="wb"><b>Projektmappe</b><span>${esc((st.wb||'QC_projektmappe')+'.xlsx')}</span><span>${analytes().length} analytter · ${Object.keys(S.runs).length} kørsler</span>${st.lastExport?`<span>Seneste eksport: ${esc(st.lastExport)}</span>`:''}</div>`;
+ +`<div class="wb"><b>Projektmappe</b><span>${esc((st.wb||'QC_projektmappe')+((()=>{try{return JSON.parse(localStorage.getItem(LS+'.excel')||'{}').vba===false}catch{return false}})()?'.xlsx':'.xlsm'))}</span><span>${analytes().length} analytter · ${Object.keys(S.runs).length} kørsler</span>${st.lastExport?`<span>Seneste eksport: ${esc(st.lastExport)}</span>`:''}</div>`;
 }
 function syncInfo(force){
  const el=$('#sync');if(!el)return;
@@ -994,8 +994,585 @@ function chartXML(title,sname,cats,series,yfmt,ymin,ymax,unit){
 <c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr><a:r><a:rPr lang="da-DK" sz="1200" b="1">${sp('1F4E79')}</a:rPr><a:t>${xe(title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>${aSer?`<c:areaChart><c:grouping val="stacked"/><c:varyColors val="0"/>${aSer}${ax}</c:areaChart>`:''}<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${lSer}<c:marker val="1"/>${ax}</c:lineChart><c:catAx><c:axId val="5001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="da-DK" sz="900"/><a:t>Kørsel</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr><a:ln w="9525">${sp('BFBFBF')}</a:ln></c:spPr>${txt(900)}<c:crossAx val="5002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx><c:valAx><c:axId val="5002"/><c:scaling><c:orientation val="minMax"/>${ymax!=null?`<c:max val="${ymax}"/>`:''}${ymin!=null?`<c:min val="${ymin}"/>`:''}</c:scaling><c:delete val="0"/><c:axPos val="l"/>${aSer?'':`<c:majorGridlines><c:spPr><a:ln w="6350">${sp('EEEEEE')}</a:ln></c:spPr></c:majorGridlines>`}<c:numFmt formatCode="${yfmt}" sourceLinked="0"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln w="9525">${sp('BFBFBF')}</a:ln></c:spPr>${txt(900)}<c:crossAx val="5001"/><c:crosses val="autoZero"/><c:crossBetween val="midCat"/>${unit?`<c:majorUnit val="${unit}"/>`:''}</c:valAx><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr></c:plotArea><c:legend><c:legendPos val="b"/>${hide.map(k=>`<c:legendEntry><c:idx val="${k}"/><c:delete val="1"/></c:legendEntry>`).join('')}<c:overlay val="0"/>${txt(900)}</c:legend><c:plotVisOnly val="0"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr>${sp('FFFFFF')}<a:ln w="9525">${sp('D9D9D9')}</a:ln></c:spPr></c:chartSpace>`;
 }
 const anchor=(id,rid,c1,r1,c2,r2)=>`<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>${c1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${r1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>${c2}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${r2}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id+1}" name="Diagram ${id}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="${rid}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`;
+/* ---------- VBA project: the "Indtast QC-resultater" window in the Excel file ---------- */
+// The macro is generic: it reads the hidden sheet QC_cfg (one row per analyte and level) and builds its fields when it opens.
+const VBA_MOD=`Attribute VB_Name = "QCModul"
+Option Explicit
+
+' QC Chart Builder: opens the input window for new QC results.
+Public QC_Stille As Boolean
+Public QC_Sidste As String
+
+Public Sub QC_Indtastning()
+    Dim ws As Worksheet
+    On Error Resume Next
+    Set ws = ThisWorkbook.Worksheets("QC_cfg")
+    On Error GoTo 0
+    If ws Is Nothing Then
+        MsgBox "Projektmappen mangler opsætningen til indtastning (arket QC_cfg). Lav en ny Excel-fil i QC Chart Builder.", vbExclamation, "QC-indtastning"
+        Exit Sub
+    End If
+    frmQC.Show
+End Sub
+
+Public Function QC_Besked(ByVal txt As String, ByVal knap As VbMsgBoxStyle, ByVal titel As String) As VbMsgBoxResult
+    QC_Sidste = txt
+    If QC_Stille Then
+        QC_Besked = vbOK
+    Else
+        QC_Besked = MsgBox(txt, knap, titel)
+    End If
+End Function
+
+' Used to test the window without showing it: values as "v1_1=34,5;v1_2=34,6;c1=tekst"
+Public Function QC_Test(ByVal opsaetning As String, ByVal dato As String, ByVal tid As String, ByVal init As String, ByVal vaerdier As String) As String
+    QC_Stille = True
+    QC_Sidste = ""
+    Load frmQC
+    frmQC.TestFyld opsaetning, dato, tid, init, vaerdier
+    On Error Resume Next
+    Unload frmQC
+    On Error GoTo 0
+    QC_Stille = False
+    QC_Test = QC_Sidste
+End Function
+`;
+const VBA_CLS=`Attribute VB_Name = "clsQC"
+Attribute VB_Base = "0{FCFB3D2A-A0FA-1068-A738-08002B3371B5}"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Attribute VB_TemplateDerived = False
+Attribute VB_Customizable = False
+Option Explicit
+
+' Passes the events of the controls the window adds while it runs on to the window.
+Public WithEvents tb As MSForms.TextBox
+Attribute tb.VB_VarHelpID = -1
+Public WithEvents bt As MSForms.CommandButton
+Attribute bt.VB_VarHelpID = -1
+Public WithEvents cmb As MSForms.ComboBox
+Attribute cmb.VB_VarHelpID = -1
+Public Owner As Object
+Public Key As String
+
+Private Sub tb_Change()
+    Owner.QC_Event "tb", Key
+End Sub
+
+Private Sub bt_Click()
+    Owner.QC_Event "bt", Key
+End Sub
+
+Private Sub cmb_Change()
+    Owner.QC_Event "cmb", Key
+End Sub
+`;
+const VBA_FRM=`Option Explicit
+
+' Columns of QC_cfg
+Private Const NC As Long = 18
+Private HndTop As Collection
+Private HndBody As Collection
+Private Cfg As Variant
+Private nCfg As Long
+Private RowIx() As Long
+Private nRows As Long
+Private Body As MSForms.Frame
+Private cmbSet As MSForms.ComboBox
+Private txtD As MSForms.TextBox
+Private txtT As MSForms.TextBox
+Private txtI As MSForms.TextBox
+Private btnGem As MSForms.CommandButton
+Private btnAnn As MSForms.CommandButton
+Private Building As Boolean
+Private BorderW As Single
+Private BorderH As Single
+
+Private Function Ctl(ByVal parent As Object, ByVal progId As String, ByVal nm As String, ByVal l As Single, ByVal t As Single, ByVal w As Single, ByVal h As Single) As Object
+    Dim c As Object
+    Set c = parent.Controls.Add(progId, nm, True)
+    c.Left = l
+    c.Top = t
+    c.Width = w
+    c.Height = h
+    c.Font.Name = "Segoe UI"
+    c.Font.Size = 9
+    Set Ctl = c
+End Function
+
+Private Function Lbl(ByVal parent As Object, ByVal nm As String, ByVal txt As String, ByVal l As Single, ByVal t As Single, ByVal w As Single, ByVal h As Single, Optional ByVal fed As Boolean = False) As MSForms.Label
+    Dim c As MSForms.Label
+    Set c = Ctl(parent, "Forms.Label.1", nm, l, t, w, h)
+    c.Caption = txt
+    c.Font.Bold = fed
+    c.WordWrap = False
+    Set Lbl = c
+End Function
+
+Private Sub Hook(ByVal col As Collection, ByVal o As Object, ByVal kind As String, ByVal key As String)
+    Dim h As clsQC
+    Set h = New clsQC
+    Set h.Owner = Me
+    h.Key = key
+    Select Case kind
+        Case "tb": Set h.tb = o
+        Case "bt": Set h.bt = o
+        Case "cmb": Set h.cmb = o
+    End Select
+    col.Add h
+End Sub
+
+Private Function WsOf(ByVal i As Long) As Worksheet
+    Set WsOf = ThisWorkbook.Worksheets(CStr(Cfg(i, 2)))
+End Function
+
+Private Function Navn(ByVal i As Long) As String
+    Navn = CStr(Cfg(i, 3))
+    If Len(CStr(Cfg(i, 4))) > 0 Then Navn = Navn & " – " & CStr(Cfg(i, 4))
+End Function
+
+Private Function ParseNum(ByVal s As String, ByRef v As Double) As Boolean
+    Dim ds As String
+    s = Trim$(s)
+    If Len(s) = 0 Then Exit Function
+    ds = Application.International(xlDecimalSeparator)
+    s = Replace(Replace(s, ",", ds), ".", ds)
+    If Not IsNumeric(s) Then Exit Function
+    v = CDbl(s)
+    ParseNum = True
+End Function
+
+Private Function Limits(ByVal i As Long, ByRef t As Double, ByRef sd As Double) As Boolean
+    Dim a As Variant, b As Variant
+    a = WsOf(i).Range(CStr(Cfg(i, 15))).Value
+    b = WsOf(i).Range(CStr(Cfg(i, 16))).Value
+    If IsEmpty(a) Or IsEmpty(b) Then Exit Function
+    If Not IsNumeric(a) Or Not IsNumeric(b) Then Exit Function
+    If CDbl(b) <= 0 Then Exit Function
+    t = CDbl(a)
+    sd = CDbl(b)
+    Limits = True
+End Function
+
+Private Function Info(ByVal i As Long) As String
+    Dim t As Double, sd As Double, d As Long, f As String
+    d = CLng(Cfg(i, 17))
+    f = "0"
+    If d >= 0 Then f = "0." & String(d + 1, "0")
+    If Limits(i, t, sd) Then
+        Info = "Target " & Format(t, f) & " · SD " & Format(sd, f)
+    Else
+        Info = "Ingen target og SD"
+    End If
+    If Len(CStr(Cfg(i, 18))) > 0 Then Info = Info & " · " & CStr(Cfg(i, 18))
+End Function
+
+Private Sub UserForm_Initialize()
+    Dim ws As Worksheet, lastR As Long, i As Long, seen As String, b As Object
+    BorderW = Me.Width - Me.InsideWidth
+    BorderH = Me.Height - Me.InsideHeight
+    If BorderW < 0 Or BorderW > 40 Then BorderW = 12
+    If BorderH < 0 Or BorderH > 60 Then BorderH = 30
+    Set HndTop = New Collection
+    Set HndBody = New Collection
+    On Error Resume Next
+    Set ws = ThisWorkbook.Worksheets("QC_cfg")
+    On Error GoTo 0
+    If ws Is Nothing Then Exit Sub
+    lastR = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
+    If lastR < 2 Then Exit Sub
+    Cfg = ws.Range(ws.Cells(2, 1), ws.Cells(lastR, NC)).Value
+    nCfg = lastR - 1
+    Me.Caption = "Indtast QC-resultater"
+    Lbl Me, "lSet", "QC", 12, 15, 60, 16, True
+    Set cmbSet = Ctl(Me, "Forms.ComboBox.1", "cmbSet", 70, 12, 270, 20)
+    cmbSet.Style = fmStyleDropDownList
+    seen = "|"
+    For i = 1 To nCfg
+        If InStr(seen, "|" & CStr(Cfg(i, 1)) & "|") = 0 Then
+            cmbSet.AddItem CStr(Cfg(i, 1))
+            seen = seen & CStr(Cfg(i, 1)) & "|"
+        End If
+    Next
+    Lbl Me, "lD", "Dato", 12, 43, 50, 16, True
+    Set txtD = Ctl(Me, "Forms.TextBox.1", "txtD", 70, 40, 80, 20)
+    Lbl Me, "lT", "Tid", 162, 43, 26, 16, True
+    Set txtT = Ctl(Me, "Forms.TextBox.1", "txtT", 188, 40, 50, 20)
+    Set b = Ctl(Me, "Forms.CommandButton.1", "btnNu", 242, 39, 40, 22)
+    b.Caption = "Nu"
+    b.ControlTipText = "Sæt dato og tid til nu"
+    Hook HndTop, b, "bt", "nu"
+    Lbl Me, "lI", "Init.", 296, 43, 30, 16, True
+    Set txtI = Ctl(Me, "Forms.TextBox.1", "txtI", 326, 40, 64, 20)
+    txtD.Value = Format(Date, "dd-mm-yyyy")
+    txtT.Value = Format(Time, "hh:mm")
+    Set btnGem = Ctl(Me, "Forms.CommandButton.1", "btnGem", 0, 0, 90, 26)
+    btnGem.Caption = "Gem"
+    btnGem.Font.Bold = True
+    Set btnAnn = Ctl(Me, "Forms.CommandButton.1", "btnAnn", 0, 0, 90, 26)
+    btnAnn.Caption = "Annullér"
+    btnAnn.Cancel = True
+    Hook HndTop, btnGem, "bt", "gem"
+    Hook HndTop, btnAnn, "bt", "ann"
+    Building = True
+    If cmbSet.ListCount > 0 Then cmbSet.ListIndex = 0
+    Building = False
+    Hook HndTop, cmbSet, "cmb", "set"
+    BuildBody
+End Sub
+
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    Set HndTop = Nothing
+    Set HndBody = Nothing
+End Sub
+
+Private Sub BuildBody()
+    Dim i As Long, j As Long, k As Long, n As Long, maxN As Long, y As Single, x0 As Single, xC As Single, w As Single, h As Single
+    Dim s As String, c As Object, lb As MSForms.Label
+    If Not Body Is Nothing Then
+        Me.Controls.Remove "Body"
+        Set Body = Nothing
+    End If
+    Set HndBody = New Collection
+    s = CStr(cmbSet.Value)
+    nRows = 0
+    maxN = 1
+    ReDim RowIx(1 To nCfg)
+    For i = 1 To nCfg
+        If CStr(Cfg(i, 1)) = s Then
+            nRows = nRows + 1
+            RowIx(nRows) = i
+            If CLng(Cfg(i, 5)) > maxN Then maxN = CLng(Cfg(i, 5))
+        End If
+    Next
+    Set Body = Me.Controls.Add("Forms.Frame.1", "Body", True)
+    Body.Caption = "Resultater"
+    Body.Font.Name = "Segoe UI"
+    Body.Font.Size = 9
+    x0 = 196
+    xC = x0 + maxN * 66 + 8
+    y = 6
+    Lbl Body, "hA", "Analyt og niveau", 8, y, 180, 16, True
+    For j = 1 To maxN
+        If maxN > 1 Then
+            Lbl Body, "hB" & j, j & ". best.", x0 + (j - 1) * 66, y, 62, 16, True
+        Else
+            Lbl Body, "hB" & j, "Værdi", x0 + (j - 1) * 66, y, 62, 16, True
+        End If
+    Next
+    Lbl Body, "hK", "Kommentar", xC, y, 180, 16, True
+    y = y + 22
+    For k = 1 To nRows
+        i = RowIx(k)
+        n = CLng(Cfg(i, 5))
+        Lbl Body, "a" & k, Navn(i), 8, y + 2, 184, 16, True
+        Set lb = Lbl(Body, "t" & k, Info(i), 8, y + 19, 184, 14)
+        lb.ForeColor = RGB(96, 96, 96)
+        lb.Font.Size = 8
+        For j = 1 To n
+            Set c = Ctl(Body, "Forms.TextBox.1", "v" & k & "_" & j, x0 + (j - 1) * 66, y, 62, 20)
+            c.TextAlign = fmTextAlignRight
+            Hook HndBody, c, "tb", k & "_" & j
+            Set lb = Lbl(Body, "z" & k & "_" & j, "", x0 + (j - 1) * 66, y + 22, 62, 13)
+            lb.Font.Size = 8
+            lb.TextAlign = fmTextAlignCenter
+        Next
+        Ctl Body, "Forms.TextBox.1", "c" & k, xC, y, 180, 20
+        y = y + 44
+    Next
+    w = xC + 190
+    If w < 400 Then w = 400
+    h = y + 18
+    Body.Left = 8
+    Body.Top = 70
+    If h > 400 Then
+        Body.Height = 400
+        Body.Width = w + 14
+        Body.ScrollBars = fmScrollBarsVertical
+        Body.ScrollHeight = h
+    Else
+        Body.Height = h
+        Body.Width = w
+        Body.ScrollBars = fmScrollBarsNone
+    End If
+    btnGem.Top = Body.Top + Body.Height + 10
+    btnAnn.Top = btnGem.Top
+    btnAnn.Left = Body.Left + Body.Width - btnAnn.Width
+    btnGem.Left = btnAnn.Left - btnGem.Width - 8
+    Me.Width = Body.Left + Body.Width + 8 + BorderW
+    Me.Height = btnGem.Top + btnGem.Height + 12 + BorderH
+End Sub
+
+Public Sub QC_Event(ByVal kind As String, ByVal key As String)
+    If Building Then Exit Sub
+    Select Case kind
+        Case "cmb"
+            BuildBody
+        Case "tb"
+            ShowZ key
+        Case "bt"
+            Select Case key
+                Case "gem": SaveRun
+                Case "ann": Unload Me
+                Case "nu"
+                    txtD.Value = Format(Date, "dd-mm-yyyy")
+                    txtT.Value = Format(Time, "hh:mm")
+            End Select
+    End Select
+End Sub
+
+Private Sub ShowZ(ByVal key As String)
+    Dim k As Long, i As Long, tb As MSForms.TextBox, lb As MSForms.Label, v As Double, t As Double, sd As Double, z As Double
+    k = CLng(Split(key, "_")(0))
+    i = RowIx(k)
+    Set tb = Body.Controls("v" & key)
+    Set lb = Body.Controls("z" & key)
+    tb.BackColor = RGB(255, 255, 255)
+    tb.ForeColor = RGB(0, 0, 0)
+    lb.Caption = ""
+    lb.ForeColor = RGB(64, 64, 64)
+    If Len(Trim$(tb.Value)) = 0 Then Exit Sub
+    If Not ParseNum(tb.Value, v) Then
+        lb.Caption = "ikke et tal"
+        lb.ForeColor = RGB(192, 0, 0)
+        Exit Sub
+    End If
+    If Not Limits(i, t, sd) Then Exit Sub
+    z = (v - t) / sd
+    lb.Caption = "z " & Format(z, "0.00")
+    If Abs(z) > 3 Then
+        tb.BackColor = RGB(255, 0, 0)
+        tb.ForeColor = RGB(255, 255, 255)
+    ElseIf Abs(z) > 2 Then
+        tb.BackColor = RGB(255, 255, 0)
+    Else
+        tb.BackColor = RGB(0, 176, 80)
+    End If
+End Sub
+
+Private Sub Fejl(ByVal txt As String, ByVal fokus As Object)
+    QC_Besked txt, vbExclamation, "QC-indtastning"
+    If Not fokus Is Nothing Then
+        On Error Resume Next
+        fokus.SetFocus
+    End If
+End Sub
+
+' The row after the last used row of the block, or 0 when the block is full
+Private Function FreeRow(ByVal i As Long) As Long
+    Dim ws As Worksheet, r As Long, r0 As Long, rE As Long, cB As Long, n As Long
+    Set ws = WsOf(i)
+    r0 = CLng(Cfg(i, 6))
+    rE = CLng(Cfg(i, 7))
+    cB = CLng(Cfg(i, 11))
+    n = CLng(Cfg(i, 5))
+    For r = rE To r0 Step -1
+        If Not IsEmpty(ws.Cells(r, CLng(Cfg(i, 8))).Value) Then Exit For
+        If Application.WorksheetFunction.CountA(ws.Range(ws.Cells(r, cB), ws.Cells(r, cB + n - 1))) > 0 Then Exit For
+    Next
+    If r < rE Then FreeRow = r + 1 Else FreeRow = 0
+End Function
+
+Private Sub SaveRun()
+    Dim d As Date, tm As Double, k As Long, j As Long, i As Long, n As Long, cnt As Long, v As Double
+    Dim s As String, ws As Worksheet, r As Long, msg As String, nF As Long, worst As Long, st As String, rl As String
+    Dim filled() As Boolean, rr() As Long
+    If nRows = 0 Then Exit Sub
+    If Not IsDate(txtD.Value) Then
+        Fejl "Skriv en gyldig dato, fx " & Format(Date, "dd-mm-yyyy") & ".", txtD
+        Exit Sub
+    End If
+    d = DateValue(txtD.Value)
+    tm = -1
+    If Len(Trim$(txtT.Value)) > 0 Then
+        If Not IsDate(txtT.Value) Then
+            Fejl "Skriv tiden som tt:mm, fx 08:30.", txtT
+            Exit Sub
+        End If
+        tm = CDbl(TimeValue(txtT.Value))
+    End If
+    If Len(Trim$(txtI.Value)) = 0 Then
+        Fejl "Skriv dine initialer.", txtI
+        Exit Sub
+    End If
+    ReDim filled(1 To nRows)
+    ReDim rr(1 To nRows)
+    For k = 1 To nRows
+        i = RowIx(k)
+        n = CLng(Cfg(i, 5))
+        cnt = 0
+        For j = 1 To n
+            s = Body.Controls("v" & k & "_" & j).Value
+            If Len(Trim$(s)) > 0 Then
+                If Not ParseNum(s, v) Then
+                    Fejl Navn(i) & ": """ & s & """ er ikke et tal.", Body.Controls("v" & k & "_" & j)
+                    Exit Sub
+                End If
+                cnt = cnt + 1
+            End If
+        Next
+        If cnt > 0 And cnt < n Then
+            Fejl Navn(i) & ": udfyld alle " & n & " bestemmelser, eller lad dem alle stå tomme.", Body.Controls("v" & k & "_1")
+            Exit Sub
+        End If
+        If cnt = n Then
+            rr(k) = FreeRow(i)
+            If rr(k) = 0 Then
+                Fejl "Arket '" & CStr(Cfg(i, 2)) & "' er fuldt: der er ikke flere tomme rækker til " & Navn(i) & ".", Nothing
+                Exit Sub
+            End If
+            filled(k) = True
+            nF = nF + 1
+        End If
+    Next
+    If nF = 0 Then
+        Fejl "Der er ingen resultater at gemme. Skriv resultaterne for mindst ét niveau.", Nothing
+        Exit Sub
+    End If
+    For k = 1 To nRows
+        If filled(k) Then
+            i = RowIx(k)
+            n = CLng(Cfg(i, 5))
+            r = rr(k)
+            Set ws = WsOf(i)
+            ws.Cells(r, CLng(Cfg(i, 8))).Value = d
+            If tm >= 0 Then ws.Cells(r, CLng(Cfg(i, 9))).Value = tm
+            ws.Cells(r, CLng(Cfg(i, 10))).Value = Trim$(txtI.Value)
+            For j = 1 To n
+                ParseNum Body.Controls("v" & k & "_" & j).Value, v
+                ws.Cells(r, CLng(Cfg(i, 11)) + j - 1).Value = v
+            Next
+            s = Trim$(Body.Controls("c" & k).Value)
+            If Len(s) > 0 Then ws.Cells(r, CLng(Cfg(i, 14))).Value = s
+        End If
+    Next
+    Application.Calculate
+    For k = 1 To nRows
+        If filled(k) Then
+            i = RowIx(k)
+            Set ws = WsOf(i)
+            st = ws.Cells(rr(k), CLng(Cfg(i, 13))).Text
+            rl = ws.Cells(rr(k), CLng(Cfg(i, 12))).Text
+            If st = "Afvist" Then
+                worst = 2
+            ElseIf st = "Advarsel" And worst < 2 Then
+                worst = 1
+            End If
+            If Len(st) = 0 Then st = "ingen target og SD"
+            msg = msg & vbCrLf & Navn(i) & ": " & st
+            If Len(rl) > 0 Then msg = msg & " (" & rl & ")"
+        End If
+    Next
+    s = "Resultaterne er gemt." & vbCrLf & msg
+    If worst = 2 Then s = s & vbCrLf & vbCrLf & "Kørslen er afvist. Skriv kommentar og korrigerende handling i arket."
+    If worst > 0 Then
+        QC_Besked s, vbExclamation, "QC-indtastning"
+    Else
+        QC_Besked s, vbInformation, "QC-indtastning"
+    End If
+    Unload Me
+End Sub
+
+Public Sub TestFyld(ByVal opsaetning As String, ByVal dato As String, ByVal tid As String, ByVal init As String, ByVal vaerdier As String)
+    Dim p As Variant, kv() As String
+    If CStr(cmbSet.Value) <> opsaetning Then cmbSet.Value = opsaetning
+    txtD.Value = dato
+    txtT.Value = tid
+    txtI.Value = init
+    For Each p In Split(vaerdier, ";")
+        If InStr(p, "=") > 0 Then
+            kv = Split(p, "=")
+            Body.Controls(kv(0)).Value = kv(1)
+        End If
+    Next
+    SaveRun
+End Sub
+`;
+const CP1252={0x20AC:0x80,0x201A:0x82,0x192:0x83,0x201E:0x84,0x2026:0x85,0x2020:0x86,0x2021:0x87,0x2C6:0x88,0x2030:0x89,0x160:0x8A,0x2039:0x8B,0x152:0x8C,0x17D:0x8E,0x2018:0x91,0x2019:0x92,0x201C:0x93,0x201D:0x94,0x2022:0x95,0x2013:0x96,0x2014:0x97,0x2DC:0x98,0x2122:0x99,0x161:0x9A,0x203A:0x9B,0x153:0x9C,0x17E:0x9E,0x178:0x9F};
+const cp1252=s=>Uint8Array.from([...s],ch=>{const c=ch.codePointAt(0);return c<128||(c>=0xA0&&c<256)?c:CP1252[c]||63});
+const u16=s=>{const b=new Uint8Array(s.length*2);for(let i=0;i<s.length;i++){b[i*2]=s.charCodeAt(i)&255;b[i*2+1]=s.charCodeAt(i)>>8}return b};
+const bcat=a=>{const o=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let p=0;a.forEach(x=>{o.set(x,p);p+=x.length});return o};
+const le=(v,n)=>{const b=new Uint8Array(n);for(let i=0;i<n;i++)b[i]=(v>>>(8*i))&255;return b};
+const hexB=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16));
+// MS-OVBA compression: 4096-byte chunks of literals and copy tokens
+function ovbaCompress(src){
+ const out=[le(1,1)];
+ for(let p=0;p<src.length;p+=4096){
+  const ch=src.subarray(p,Math.min(p+4096,src.length)),N=ch.length,body=[],heads=new Map();let d=0;
+  const add=i=>{if(i+2<N){const k=ch[i]<<16|ch[i+1]<<8|ch[i+2];let a=heads.get(k);if(!a)heads.set(k,a=[]);a.push(i)}};
+  while(d<N){const fp=body.length;body.push(0);let flag=0;
+   for(let b=0;b<8&&d<N;b++){
+    let bc=4;while((1<<bc)<d)bc++;const maxL=(0xFFFF>>bc)+3;let best=0,bo=0;
+    if(d+2<N){const a=heads.get(ch[d]<<16|ch[d+1]<<8|ch[d+2])||[];for(let q=a.length-1,tries=0;q>=0&&tries<96;q--,tries++){const s=a[q];let L=0;while(d+L<N&&L<maxL&&ch[s+L]===ch[d+L])L++;if(L>best){best=L;bo=d-s;if(L===maxL)break}}}
+    if(best>=3){const tok=((bo-1)<<(16-bc))|(best-3);body.push(tok&255,tok>>8);flag|=1<<b;for(let i=0;i<best;i++)add(d+i);d+=best}
+    else{body.push(ch[d]);add(d);d++}}
+   body[fp]=flag}
+  if(body.length<=4096)out.push(le(0xB000|(body.length-1),2),Uint8Array.from(body));
+  else if(N===4096)out.push(le(0x3FFF,2),ch);
+  else throw new Error('VBA chunk too large')}
+ return bcat(out)}
+// compound file (CFB v3) with the given streams; storages come from the paths
+function cfbWrite(files){
+ const root={name:'Root Entry',type:5,kids:[]},all=[root];
+ files.forEach(([p,data])=>{let cur=root;p.split('/').forEach((nm,i,a)=>{let n=cur.kids.find(k=>k.name===nm);if(!n){n={name:nm,type:i===a.length-1?2:1,kids:[]};cur.kids.push(n);all.push(n)}cur=n});cur.data=data});
+ all.forEach((n,i)=>n.id=i);
+ const key=n=>n.name.toUpperCase(),cmp=(a,b)=>a.name.length-b.name.length||(key(a)<key(b)?-1:key(a)>key(b)?1:0);
+ const tree=l=>{if(!l.length)return null;const m=l.length>>1,n=l[m];n.L=tree(l.slice(0,m));n.R=tree(l.slice(m+1));return n};
+ all.forEach(n=>{if(n.type!==2)n.C=tree([...n.kids].sort(cmp))});
+ const SS=512,ns=b=>Math.ceil(b/SS),str=all.filter(n=>n.type===2),small=str.filter(n=>n.data.length&&n.data.length<4096),big=str.filter(n=>n.data.length>=4096);
+ let msec=0;small.forEach(n=>{n.start=msec;n.k=Math.ceil(n.data.length/64);msec+=n.k});
+ const mini=new Uint8Array(msec*64);small.forEach(n=>mini.set(n.data,n.start*64));
+ const mfat=new Int32Array(ns(msec*4)*128).fill(-1);small.forEach(n=>{for(let i=0;i<n.k;i++)mfat[n.start+i]=i===n.k-1?-2:n.start+i+1});
+ const fat=[];let sec=0;const alloc=len=>{const k=ns(len),s=sec;for(let i=0;i<k;i++)fat[s+i]=i===k-1?-2:s+i+1;sec+=k;return k?s:-2};
+ big.forEach(n=>n.start=alloc(n.data.length));
+ const miniS=alloc(mini.length),mfatS=alloc(msec?mfat.length*4:0),dirS=alloc(all.length*128);
+ let nf=1;while(nf*128<sec+nf)nf++;if(nf>109)throw new Error('VBA project too large');
+ const fatS=sec;for(let i=0;i<nf;i++)fat[sec+i]=-3;sec+=nf;
+ const dir=new Uint8Array(ns(all.length*128)*SS),dv=new DataView(dir.buffer);
+ for(let o=0;o<dir.length;o+=128){dv.setInt32(o+68,-1,true);dv.setInt32(o+72,-1,true);dv.setInt32(o+76,-1,true)}
+ all.forEach(n=>{const o=n.id*128;for(let i=0;i<n.name.length;i++)dv.setUint16(o+i*2,n.name.charCodeAt(i),true);dv.setUint16(o+64,(n.name.length+1)*2,true);dir[o+66]=n.type;dir[o+67]=1;
+  dv.setInt32(o+68,n.L?n.L.id:-1,true);dv.setInt32(o+72,n.R?n.R.id:-1,true);dv.setInt32(o+76,n.C?n.C.id:-1,true);
+  const st=n.type===5?(mini.length?miniS:-2):n.type===2?(n.data.length?n.start:-2):0,sz=n.type===5?mini.length:n.type===2?n.data.length:0;
+  dv.setInt32(o+116,st,true);dv.setUint32(o+120,sz,true)});
+ const out=new Uint8Array(SS*(sec+1)),hv=new DataView(out.buffer);
+ out.set([0xD0,0xCF,0x11,0xE0,0xA1,0xB1,0x1A,0xE1]);
+ hv.setUint16(24,0x3E,true);hv.setUint16(26,3,true);hv.setUint16(28,0xFFFE,true);hv.setUint16(30,9,true);hv.setUint16(32,6,true);
+ hv.setUint32(44,nf,true);hv.setInt32(48,dirS,true);hv.setUint32(56,4096,true);hv.setInt32(60,msec?mfatS:-2,true);hv.setUint32(64,msec?ns(mfat.length*4):0,true);hv.setInt32(68,-2,true);
+ for(let i=0;i<109;i++)hv.setInt32(76+i*4,i<nf?fatS+i:-1,true);
+ const put=(s,data)=>out.set(data,SS*(s+1));
+ big.forEach(n=>put(n.start,n.data));if(mini.length)put(miniS,mini);if(msec)put(mfatS,new Uint8Array(mfat.buffer));put(dirS,dir);
+ const ft=new Int32Array(nf*128).fill(-1);fat.forEach((v,i)=>ft[i]=v);put(fatS,new Uint8Array(ft.buffer));
+ return out}
+const vbaGuid=()=>{const h=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();return `{${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}}`};
+// vbaProject.bin: ThisWorkbook and one document module per sheet (code names Ark1..), the module, the event class and the form
+function vbaProject(sheetCodes){
+ const CR=s=>s.replace(/\r?\n/g,'\r\n');
+ const doc=(nm,base)=>`Attribute VB_Name = "${nm}"\nAttribute VB_Base = "0{${base}}"\nAttribute VB_GlobalNameSpace = False\nAttribute VB_Creatable = False\nAttribute VB_PredeclaredId = True\nAttribute VB_Exposed = True\nAttribute VB_TemplateDerived = False\nAttribute VB_Customizable = True\n`;
+ const frmHead=`Attribute VB_Name = "frmQC"\nAttribute VB_Base = "0${vbaGuid()}${vbaGuid()}"\nAttribute VB_GlobalNameSpace = False\nAttribute VB_Creatable = False\nAttribute VB_PredeclaredId = True\nAttribute VB_Exposed = False\nAttribute VB_TemplateDerived = False\nAttribute VB_Customizable = False\n`;
+ const mods=[{name:'ThisWorkbook',doc:1,src:doc('ThisWorkbook','00020819-0000-0000-C000-000000000046')},...sheetCodes.map(c=>({name:c,doc:1,src:doc(c,'00020820-0000-0000-C000-000000000046')})),
+  {name:'QCModul',std:1,src:VBA_MOD},{name:'clsQC',src:VBA_CLS},{name:'frmQC',form:1,src:frmHead+VBA_FRM}];
+ const rec=(id,d)=>bcat([le(id,2),le(d.length,4),d]),rS=(id,s)=>rec(id,cp1252(s)),rU=(id,s)=>rec(id,u16(s)),E=new Uint8Array(0);
+ const ref=(nm,lib)=>{const l=cp1252(lib);return bcat([rS(0x16,nm),rU(0x3E,nm),rec(0x0D,bcat([le(l.length,4),l,le(0,4),le(0,2)]))])};
+ const dir=bcat([rec(1,le(1,4)),rec(2,le(0x409,4)),rec(0x14,le(0x409,4)),rec(3,le(1252,2)),rS(4,'VBAProject'),rS(5,''),rU(0x40,''),rS(6,''),rU(0x3D,''),rec(7,le(0,4)),rec(8,le(0,4)),bcat([le(9,2),le(4,4),le(1,4),le(0,2)]),rS(0x0C,''),rU(0x3C,''),
+  ref('stdole','*\\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\\Windows\\System32\\stdole2.tlb#OLE Automation'),
+  ref('MSForms','*\\G{0D452EE1-E08F-101A-852E-02608C4D0BB4}#2.0#0#C:\\Windows\\System32\\FM20.DLL#Microsoft Forms 2.0 Object Library'),
+  rec(0x0F,le(mods.length,2)),rec(0x13,le(0xFFFF,2)),
+  ...mods.map(m=>bcat([rS(0x19,m.name),rU(0x47,m.name),rS(0x1A,m.name),rU(0x32,m.name),rS(0x1C,''),rU(0x48,''),rec(0x31,le(0,4)),rec(0x1E,le(0,4)),rec(0x2C,le(0xFFFF,2)),rec(m.std?0x21:0x22,E),rec(0x2B,E)])),
+  rec(0x10,E)]);
+ const project=CR(`ID="{3AE6D74A-7703-4635-A18B-54B36399BC54}"\n${mods.filter(m=>m.doc).map(m=>`Document=${m.name}/&H00000000\n`).join('')}Package={AC9F2F90-E877-11CE-9F68-00AA00574A4F}\nBaseClass=frmQC\nModule=QCModul\nClass=clsQC\nName="VBAProject"\nHelpContextID="0"\nVersionCompatible32="393222000"\nCMG="888A494F4D4F4D4F4D4F4D"\nDPB="1012D1D2D2D2D2D2"\nGC="989A595A5A5A5AA5"\n\n[Host Extender Info]\n&H00000001={3832D640-CF90-11CF-8E43-00A0C911005A};VBE;&H00000000\n\n[Workspace]\n${mods.map(m=>`${m.name}=0, 0, 0, 0, C\n`).join('')}`);
+ const wm=bcat([...mods.map(m=>bcat([cp1252(m.name),le(0,1),u16(m.name),le(0,2)])),le(0,2)]);
+ // an empty Microsoft Forms 2.0 form: the window adds its controls when it opens
+ const f=hexB('00042400080c100c22000000ffff000039000000007d00004b4f00009f250000000000000000000003'+'52e30b918fce119de300aa004bb8510100000090'+'01f824010006'+'5461686f6d61'+'0000'+'00000000'+'00000000');
+ const files=[['PROJECT',cp1252(project)],['PROJECTwm',wm],['VBA/_VBA_PROJECT',hexB('cc61ffff000000')],['VBA/dir',ovbaCompress(dir)],
+  ...mods.map(m=>['VBA/'+m.name,ovbaCompress(cp1252(CR(m.src)))]),
+  ['frmQC/f',f],['frmQC/o',E],
+  ['frmQC/\x01CompObj',hexB('0100feff030a0000ffffffff00000000000000000000000000000000190000004d6963726f736f667420466f726d7320322e3020466f726d0010000000456d626564646564204f626a6563740000000000f439b271000000000000000000000000')],
+  ['frmQC/\x03VBFrame',cp1252(CR('VERSION 5.00\nBegin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} frmQC \n   Caption         =   "Indtast QC-resultater"\n   ClientHeight    =   3000\n   ClientLeft      =   120\n   ClientTop       =   465\n   ClientWidth     =   6000\n   StartUpPosition =   1  \'CenterOwner\nEnd\n'))]];
+ return cfbWrite(files)}
 function buildXlsx(opt={}){
- const pick=opt.ids?new Set(opt.ids):null,withOv=opt.ov!==false,withLog=opt.log!==false;
+ const pick=opt.ids?new Set(opt.ids):null,withOv=opt.ov!==false,withLog=opt.log!==false,withVba=opt.vba!==false;
  const X=styler(),{st,F,NF}=X,files={},sheets=[],charts=[];
  const nfD=d=>NF['d'+Math.max(0,Math.min(4,d))];
  const fillOf=s=>s==='rej'?F.rej:s==='warn'?F.warn:s==='ok'?F.ok:0,fontOf=s=>s==='rej'?7:s==='warn'?6:s==='ok'?5:1;
@@ -1003,9 +1580,9 @@ function buildXlsx(opt={}){
  const lastN=+opt.last>0?+opt.last:0,EV={},keep=new Set();
  A.forEach(a=>{const ev=evalA(a),out=lastN?ev.out.slice(-lastN):ev.out;EV[a.id]={L:ev.L,out};out.forEach(o=>keep.add(o.r.id))});
  const uniq=n=>{let b=n.slice(0,31),k=b,i=2;while(names[k.toLowerCase()])k=b.slice(0,28)+' ('+i+++')';names[k.toLowerCase()]=1;return k};
- uniq('Oversigt');uniq('QC-log');
- // geometry: every QC sheet has its exported runs from row r0, then CAP formula rows that pull new results typed on Oversigt
- const CAP=withOv?250:0,SN={},G={},SH=[],shMap={};
+ uniq('Oversigt');uniq('QC-log');uniq('QC_cfg');
+ // geometry: every QC sheet has its exported runs from row r0, then CAP empty rows for new runs (typed by the input window or by hand)
+ const CAP=250,SN={},G={},SH=[],shMap={};
  const tfrac=t=>{const m=String(t||'').match(/^(\d{1,2}):(\d\d)/);return m?(+m[1]*60+ +m[2])/1440:null};
  // one sheet per analyte of a setup; its levels sit side by side in blocks, hidden chart/rule helper columns follow, charts to the right
  A.forEach(a=>{const k=a.setId+'|'+a.cid;let s=shMap[k];if(!s){s=shMap[k]={list:[],title:a.comp||a.name};SH.push(s)}s.list.push(a)});
@@ -1015,15 +1592,14 @@ function buildXlsx(opt={}){
   s.list.forEach((a,i)=>{const g=G[a.id];g.cH=b+i*15;g.cIX=g.cH+11;g.cZM=g.cH+14});
   s.cc=b+s.list.length*15+1});
  const qn=id=>`'${SN[id].replace(/'/g,"''")}'`;
- // input grid on Oversigt (laid out like QC-input in the app): Dato, Tid, Init., then per QC its determinations, z, status and comment, grouped by analysegruppe
- const gH=5+A.length+1,gT=gH+1,g0=gT+4,g1=g0+CAP-1,GC={},gOrd=[],AG=[];let gC=3;
- A.forEach(a=>{const k=gOf(a);if(!gOrd.includes(k))gOrd.push(k)});
- gOrd.forEach(k=>A.filter(a=>gOf(a)===k).forEach(a=>AG.push(a)));
- AG.forEach(a=>{GC[a.id]=gC;gC+=G[a.id].n+3});
- // overview
+ // the button that opens the input window (macro QC_Indtastning)
+ const btn=(id,c1,r1,c2,r2)=>`<xdr:twoCellAnchor editAs="absolute"><xdr:from><xdr:col>${c1}</xdr:col><xdr:colOff>19050</xdr:colOff><xdr:row>${r1}</xdr:row><xdr:rowOff>19050</xdr:rowOff></xdr:from><xdr:to><xdr:col>${c2}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${r2}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:sp macro="[0]!QC_Indtastning" textlink=""><xdr:nvSpPr><xdr:cNvPr id="${id}" name="Knap ${id}" descr="Åbner vinduet til nye QC-resultater"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="1F4E79"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="16375A"/></a:solidFill></a:ln></xdr:spPr><xdr:txBody><a:bodyPr vertOverflow="clip" horzOverflow="clip" wrap="none" rtlCol="0" anchor="ctr"/><a:lstStyle/><a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="da-DK" sz="1100" b="1"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:rPr><a:t>Indtast QC-resultater</a:t></a:r></a:p></xdr:txBody></xdr:sp><xdr:clientData/></xdr:twoCellAnchor>`;
+ const wsDr=a=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${a}</xdr:wsDr>`,relsX=r=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${r}</Relationships>`;
+ // overview: the status of every QC
  const ov=sheetW(X.len),ovCF=[];
  ov.set(1,0,(set_().lab||'QC')+' – oversigt',st(3,0,0,0));ov.set(2,0,'Genereret '+dDK(today())+' '+nowT()+' af QC Chart Builder',st(4,0,0,0));
- if(withOv)ov.set(3,0,`Nye resultater skrives i de gule felter under "Indtast nye QC-resultater" (fra række ${g0}). De lægges automatisk ind i hvert QC-ark.`,st(4,0,0,0));
  const oh=['Analyt','Enhed','Lot','Korttype','Best.','Target','SD','Kørsler','Seneste dato','Seneste værdi','z-score','Regel','Status','Advarsler','Afvisninger','Uden log'];
  oh.forEach((h,c)=>ov.set(4,c,h,st(2,F.head)));
  A.forEach((a,i)=>{const ev=EV[a.id],l=ev.out.at(-1),r=5+i,d=a.dec??2,L=ev.L,g=G[a.id],q=qn(a.id);
@@ -1031,41 +1607,19 @@ function buildXlsx(opt={}){
   const rg=c=>`${q}!$${colL(c)}$${g.r0}:$${colL(c)}$${g.rE}`,last=c=>`LOOKUP(2,1/(${rg(g.cNo)}<>""),${rg(c)})`;
   const fx=[,,,,,,,`COUNT(${rg(g.cNo)})`,`IFERROR(${last(g.cD)},"")`,`IFERROR(${last(g.cM)},"")`,`IFERROR(${last(g.cZM)},"")`,`IFERROR(${last(g.cRule)}&"","")`,
    `IF(H${r}=0,"Ingen kørsler",IFERROR(IF(${last(g.cSt)}&""="OK","I kontrol",IF(${last(g.cSt)}&""="","Ingen grænser",${last(g.cSt)}&"")),""))`,`COUNTIF(${rg(g.cSt)},"Advarsel")`,`COUNTIF(${rg(g.cSt)},"Afvist")`];
-  vals_.forEach((v,c)=>ov.set(r,c,v,st(c===0||c===12?1:0,0,c===8?NF.date:c===5||c===6||c===9?nfD(d+1):c===10?2:0),withOv?fx[c]:undefined));
+  vals_.forEach((v,c)=>ov.set(r,c,v,st(c===0||c===12?1:0,0,c===8?NF.date:c===5||c===6||c===9?nfD(d+1):c===10?2:0),fx[c]));
  });
  if(A.length){const end=4+A.length,cols=rowColor?`A5:P${end}`:`M5:M${end}`;
   ovCF.push(`<conditionalFormatting sqref="${cols}"><cfRule type="expression" dxfId="2" priority="1"><formula>$M5="Afvist"</formula></cfRule><cfRule type="expression" dxfId="1" priority="2"><formula>$M5="Advarsel"</formula></cfRule><cfRule type="expression" dxfId="3" priority="3"><formula>$M5="I kontrol"</formula></cfRule></conditionalFormatting>`)}
- if(withOv){
-  ov.set(gH,0,'Skriv én række pr. kørsel: dato, tid, initialer og resultaterne for de QC\'er, der er kørt. Tomme QC-felter springes over. z-score og status vises med det samme.',st(4,0,0,0));
-  ov.set(gT,0,'Indtast nye QC-resultater',st(3,0,0,0));
-  const hd=st(2,F.head),hd2=st(1,F.grey);
-  [0,1,2].forEach(c=>{ov.set(gT+1,c,'',hd);ov.set(gT+2,c,'',hd)});
-  ['Dato','Tid','Init.'].forEach((h,c)=>ov.set(gT+3,c,h,hd));
-  gOrd.forEach(k=>{const list=AG.filter(a=>gOf(a)===k),c1=GC[list[0].id],last=list.at(-1),c2=GC[last.id]+G[last.id].n+2;
-   for(let c=c1;c<=c2;c++)ov.set(gT+1,c,c===c1?'Analysegruppe: '+gName(k):'',hd);ov.merge(gT+1,c1,c2)});
-  const sZ=st(0,F.grey,NF.d2),sS=st(1,F.grey),sCm=st(0,F.yel);
-  AG.forEach(a=>{const c=GC[a.id],n=G[a.id].n,g=G[a.id],q=qn(a.id);
-   for(let j=0;j<n+3;j++)ov.set(gT+2,c+j,j?'':`${a.name}${a.unit?' ('+a.unit+')':''}${a.lot?' · lot '+a.lot:''}`,hd2);ov.merge(gT+2,c,c+n+2);
-   for(let j=0;j<n;j++)ov.set(gT+3,c+j,'Best. '+(j+1),hd);
-   ov.set(gT+3,c+n,'z-score',hd);ov.set(gT+3,c+n+1,'Status',hd);ov.set(gT+3,c+n+2,'Kommentar',hd);
-   const sr=col=>`${q}!$${colL(col)}$${g.r0}:$${colL(col)}$${g.rE}`,m=`MATCH(ROW(),${sr(g.cIX)},0)`,S_=colL(c+n+1);
-   for(let r=g0;r<=g1;r++){
-    ov.set(r,c+n,'',sZ,`IFERROR(INDEX(${sr(g.cZM)},${m})+0,"")`);
-    ov.set(r,c+n+1,'',sS,`IFERROR(INDEX(${sr(g.cSt)},${m})&IF(INDEX(${sr(g.cRule)},${m})&""="",""," "&INDEX(${sr(g.cRule)},${m})),"")`);
-    ov.set(r,c+n+2,null,sCm)}
-   ovCF.push(`<conditionalFormatting sqref="${colL(c+n)}${g0}:${S_}${g1}"><cfRule type="expression" dxfId="2" priority="${10+c}"><formula>LEFT($${S_}${g0},6)="Afvist"</formula></cfRule><cfRule type="expression" dxfId="1" priority="${11+c}"><formula>LEFT($${S_}${g0},8)="Advarsel"</formula></cfRule><cfRule type="expression" dxfId="3" priority="${12+c}"><formula>$${S_}${g0}="OK"</formula></cfRule></conditionalFormatting>`)});
-  const sD=st(0,F.yel,NF.date),sTi=st(0,F.yel,NF.time),sI=st(0,F.yel),sV={};
-  for(let r=g0;r<=g1;r++){ov.set(r,0,null,sD);ov.set(r,1,null,sTi);ov.set(r,2,null,sI);AG.forEach(a=>{const d=a.dec??2,s=sV[d]??(sV[d]=st(0,F.yel,nfD(d)));for(let j=0;j<G[a.id].n;j++)ov.set(r,GC[a.id]+j,null,s)})}
- }
- const ovW=[12,8,8];while(ovW.length<gC)ovW.push(9);AG.forEach(a=>{const c=GC[a.id]+G[a.id].n;ovW[c+1]=Math.max(ovW[c+1],16);ovW[c+2]=Math.max(ovW[c+2],22)});
- if(withOv)sheets.push({name:'Oversigt',xml:ov.xml(ovW,'',0,ovCF.join(''))});
+ const ovW=[12,8,8,9,9,9,9,9,9,9,9,9,9,9,9,9];
+ if(withOv)sheets.push({name:'Oversigt',xml:ov.xml(ovW,withVba?'<drawing r:id="rId1"/>':'',0,ovCF.join('')),drawing:withVba?wsDr(btn(1000,9,0,13,2)):'',drels:relsX('')});
  // analyte sheets: one sheet per analyte with its levels side by side (Shewhart layout)
  const LVF=[F.lv0,F.lv1,F.lv2,F.lv3],LVT=[F.lt0,F.lt1,F.lt2,F.lt3];
  SH.forEach(S_=>{
   const name=S_.name,sw=sheetW(X.len),cfs=[],names=[],q=`'${name.replace(/'/g,"''")}'`;let pr=1,anchors='',drels='',nch=0;
   const P=()=>pr++;
   const sR=S_.list[0],R=sR.rules||{},on=k=>R[k]&&R[k].on;
-  sw.set(7,0,`${CHARTS[sR.chart]?.[0]} · ${+sR.n||1} bestemmelse(r) pr. kørsel · ${sR.lim==='calc'?'grænser beregnet af de første '+sR.calcN+' kørsler':'fast target'} · Regler: ${RULES.filter(([k])=>on(k)).map(([k])=>k+(R[k].act==='rej'?' afvis':' advarsel')).join(', ')||'ingen'} · Target, SD${(+sR.n||1)>1?' og range-grænse':''} (gule felter) kan rettes${CAP?' · Nye kørsler indtastes på arket Oversigt':''}`,st(4,0,0,0));
+  sw.set(8,0,`${CHARTS[sR.chart]?.[0]} · ${+sR.n||1} bestemmelse(r) pr. kørsel · ${sR.lim==='calc'?'grænser beregnet af de første '+sR.calcN+' kørsler':'fast target'} · Regler: ${RULES.filter(([k])=>on(k)).map(([k])=>k+(R[k].act==='rej'?' afvis':' advarsel')).join(', ')||'ingen'} · Target, SD${(+sR.n||1)>1?' og range-grænse':''} (gule felter) kan rettes · Nye kørsler ${withVba?'indtastes med knappen "Indtast QC-resultater" eller ':''}skrives direkte i tabellen`,st(4,0,0,0));
   const hideCols=[];
   S_.list.forEach(a=>{
    const ev=EV[a.id],O=ev.out,L=ev.L,d=a.dec??2,sec=secData(a,ev),g=G[a.id];
@@ -1133,20 +1687,18 @@ function buildXlsx(opt={}){
     calc(r,o);
     sw.set(r,cRule,o.hit.join(', '),sT);sw.set(r,cSt,s==='ok'?'OK':ST[s]||'',sSt);sw.set(r,cC,o.r.cmt||'',sC);
    });
-   // new runs typed on Oversigt
-   if(CAP){const lastNo=O.at(-1)?.r.no||0,K=colL(GC[a.id]),kr=`Oversigt!$${K}$${g0}:$${K}$${g1}`;
-    for(let k2=1;k2<=CAP;k2++){const r=rN+k2,ix=`$${IX}${r}`,ifx=x=>`IF(${ix}="","",${x})`,pull=c=>`INDEX(Oversigt!$${colL(c)}:$${colL(c)},${ix})`;
-     sw.set(r,cH+11,'',hs,`IFERROR(_xlfn.AGGREGATE(15,6,ROW(${kr})/(${kr}<>""),${k2}),"")`);
-     sw.set(r,cNo,'',sNo,ifx(`${lastNo}+${k2}`));
-     sw.set(r,cD,'',sDt,ifx(`IF(${pull(0)}="","",${pull(0)})`));
-     sw.set(r,cT,'',sTi,ifx(`IF(${pull(1)}="","",${pull(1)})`));sw.set(r,cI,'',sT,ifx(`${pull(2)}&""`));
-     for(let j=0;j<n;j++)sw.set(r,cB+j,'',sV,ifx(`IF(${pull(GC[a.id]+j)}="","",${pull(GC[a.id]+j)})`));
+   // rows for new runs: date, time, initials, determinations and comment are typed (by the input window or by hand); the rest is formulas
+   {const lastNo=O.at(-1)?.r.no||0;
+    for(let k2=1;k2<=CAP;k2++){const r=rN+k2;
+     sw.set(r,cNo,'',sNo,`IF(COUNT(${rngOf(r)})=0,"",${lastNo}+${k2})`);
+     sw.set(r,cD,null,sDt);sw.set(r,cT,null,sTi);sw.set(r,cI,null,sT);
+     for(let j=0;j<n;j++)sw.set(r,cB+j,null,sV);
      calc(r,null);
      const c=conds(r),z=`${Zm}${r}`;
      sw.set(r,cRule,'',sT,c.length?`IF(${z}="","",SUBSTITUTE(TRIM(${c.map(([k,f])=>`IF(${f},"${k} ","")`).join('&')})," ",", "))`:'""');
      const rej=c.filter(([k])=>R[k].act==='rej').map(x=>x[1]),warn=c.filter(([k])=>R[k].act!=='rej').map(x=>x[1]);
      sw.set(r,cSt,'',sSt,`IF(${z}="","",IF(${orF(rej)},"Afvist",IF(${orF(warn)},"Advarsel","OK")))`);
-     sw.set(r,cC,'',sC,ifx(`${pull(GC[a.id]+n+2)}&""`));
+     sw.set(r,cC,null,sC);
     }
    }
    // colours: z per determination green / yellow / red, range green / red against the range limit, status and (optionally) the row
@@ -1187,11 +1739,8 @@ function buildXlsx(opt={}){
   });
   const widths=[];S_.list.forEach(a=>{const g=G[a.id];widths[g.cNo]=5;widths[g.cD]=11;widths[g.cT]=7;widths[g.cI]=8;for(let j=0;j<g.n;j++){widths[g.cB+j]=10;widths[g.cZ+j]=11}if(g.n>1){widths[g.cM]=10;widths[g.cR]=10}widths[g.cRule]=10;widths[g.cSt]=10;widths[g.cC]=26;widths[g.end]=3});
   for(let c=0;c<widths.length;c++)if(widths[c]==null)widths[c]=9;
-  let drawing='',rels='';
-  if(nch){drawing=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${anchors}</xdr:wsDr>`;
-   rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${drels}</Relationships>`}
+  if(withVba)anchors=btn(1000,0,5,4,7)+anchors;
+  const drawing=anchors?wsDr(anchors):'',rels=anchors?relsX(drels):'';
   sheets.push({name,xml:sw.xml(widths,drawing?'<drawing r:id="rId1"/>':'',0,cfs.join(''),hideCols),drawing,drels:rels,names});
  });
  // log
@@ -1201,12 +1750,16 @@ function buildXlsx(opt={}){
  Object.values(S.log).filter(x=>(!pick||!x.aid||pick.has(x.aid))&&(!lastN||!x.runId||keep.has(x.runId))).sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach((x,i)=>{const r=4+i,fl=rowColor?fillOf(x.st):0;
   [serial(x.date),x.time||'',SA(x.aid)?.name||x.an||'',x.no??'',serial(x.runDate),x.rule||'',x.st==='info'?'Import':ST[x.st]||'',x.val||'',x.z||'',x.cmt||'',x.act||'',x.dec==='afvist'?'Afvist':x.dec==='godkendt'?'Godkendt':'',x.init||''].forEach((v,c)=>lg.set(r,c,v,st(c===6?fontOf(x.st):0,fl,c===0||c===4?NF.date:0,1,c===9||c===10)))});
  if(withLog)sheets.push({name:'QC-log',xml:lg.xml([12,7,20,8,12,10,11,10,9,44,30,11,9],'',3)});
+ // QC_cfg (hidden): where the input window writes each analyte and level; column numbers count from 1
+ if(withVba){const cf=sheetW();['Opsætning','Ark','Analyt','Niveau','Best.','Første række','Sidste række','Dato','Tid','Init.','1. best.','Regel','Status','Kommentar','Target','SD','Decimaler','Enhed'].forEach((h,c)=>cf.set(1,c,h));
+  let r=2;SH.forEach(S_=>S_.list.forEach(a=>{const g=G[a.id];[S.analytes[a.setId]?.name||S_.title,S_.name,a.comp||a.name,a.level||'',g.n,g.r0,g.rE,g.cD+1,g.cT+1,g.cI+1,g.cB+1,g.cRule+1,g.cSt+1,g.cC+1,`$${colL(g.b+5)}$3`,`$${colL(g.b+5)}$4`,a.dec??2,a.unit||''].forEach((v,c)=>cf.set(r,c,v));r++}));
+  sheets.push({name:'QC_cfg',xml:cf.xml([]),state:'veryHidden'})}
  // assemble
  let ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>`;
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${withVba?'<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/>':''}<Override PartName="/xl/workbook.xml" ContentType="${withVba?'application/vnd.ms-excel.sheet.macroEnabled.main+xml':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml'}"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>`;
  let wbr='',wbs='',dn=0,dnames='';
- sheets.forEach((s,i)=>{const k=i+1;(s.names||[]).forEach(([nm,f])=>{dnames+=`<definedName name="${nm}" localSheetId="${i}">${xe(f)}</definedName>`});files[`xl/worksheets/sheet${k}.xml`]=s.xml;ct+=`<Override PartName="/xl/worksheets/sheet${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`;
-  wbr+=`<Relationship Id="rId${k}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${k}.xml"/>`;wbs+=`<sheet name="${xe(s.name)}" sheetId="${k}" r:id="rId${k}"/>`;
+ sheets.forEach((s,i)=>{const k=i+1;(s.names||[]).forEach(([nm,f])=>{dnames+=`<definedName name="${nm}" localSheetId="${i}">${xe(f)}</definedName>`});files[`xl/worksheets/sheet${k}.xml`]=withVba?s.xml.replace('<dimension',`<sheetPr codeName="Ark${k}"/><dimension`):s.xml;ct+=`<Override PartName="/xl/worksheets/sheet${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`;
+  wbr+=`<Relationship Id="rId${k}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${k}.xml"/>`;wbs+=`<sheet name="${xe(s.name)}" sheetId="${k}"${s.state?` state="${s.state}"`:''} r:id="rId${k}"/>`;
   if(s.drawing){dn++;files[`xl/drawings/drawing${dn}.xml`]=s.drawing;files[`xl/drawings/_rels/drawing${dn}.xml.rels`]=s.drels;
    files[`xl/worksheets/_rels/sheet${k}.xml.rels`]=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${dn}.xml"/></Relationships>`;
@@ -1221,10 +1774,11 @@ function buildXlsx(opt={}){
  files['docProps/app.xml']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>QC Chart Builder</Application></Properties>`;
  files['xl/workbook.xml']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000"/></bookViews><sheets>${wbs}</sheets>${dnames?`<definedNames>${dnames}</definedNames>`:''}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${withVba?'<workbookPr codeName="ThisWorkbook"/>':''}<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000"/></bookViews><sheets>${wbs}</sheets>${dnames?`<definedNames>${dnames}</definedNames>`:''}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
  files['xl/_rels/workbook.xml.rels']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${wbr}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${wbr}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${withVba?`<Relationship Id="rId${sheets.length+2}" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/>`:''}</Relationships>`;
  files['xl/styles.xml']=X.xml();
+ if(withVba)files['xl/vbaProject.bin']=vbaProject(sheets.map((s,i)=>'Ark'+(i+1)));
  const order=['[Content_Types].xml','_rels/.rels','docProps/core.xml','docProps/app.xml','xl/workbook.xml','xl/_rels/workbook.xml.rels','xl/styles.xml'];
  Object.keys(files).forEach(k=>{if(!order.includes(k))order.push(k)});
  return zip(order.map(k=>[k,files[k]]));
@@ -1235,7 +1789,7 @@ function zip(entries){
  const enc=new TextEncoder(),parts=[],cd=[];let off=0;
  const d=new Date(),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate(),tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
  entries.forEach(([name,txt])=>{
-  const nb=enc.encode(name),data=enc.encode(txt),crc=crc32(data);
+  const nb=enc.encode(name),data=typeof txt==='string'?enc.encode(txt):txt,crc=crc32(data);
   const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,tm,true);h.setUint16(12,dt,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nb.length,true);h.setUint16(28,0,true);
   parts.push(new Uint8Array(h.buffer),nb,data);
   const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,tm,true);c.setUint16(14,dt,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
@@ -1265,7 +1819,8 @@ function exportDlg(){
     return `<label class="row" style="padding:8px 12px;background:var(--sel);border-bottom:1px solid var(--line);cursor:pointer;font-weight:600"><input type="checkbox" name="xg" data-g="${esc(gid)}">${FOLDER}${esc(gn)}</label>`+L.map(a=>{const n=runsOf(a.id).length;return `<label class="row" style="padding:10px 12px 10px 36px;border-bottom:1px solid var(--line2);cursor:pointer"><input type="checkbox" name="xa" data-g="${esc(gid)}" value="${esc(a.id)}" ${on(a.id)?'checked':''}><span style="flex:1"><b>${esc(a.name)}</b> <span class="sub">${esc(CHARTS[a.chart]?.[0])}${a.unit?' · '+esc(a.unit):''}</span></span><span class="sub">${n} ${n===1?'kørsel':'kørsler'}</span></label>`}).join('')}).join('')}</div>
   </fieldset>
   <fieldset><legend>Ekstra ark</legend>
-   <label class="row"><input type="checkbox" id="x-ov" ${pre?.ov===false?'':'checked'}>Oversigtsark med status og indtastningsfelt til nye resultater</label>
+   <label class="row"><input type="checkbox" id="x-vba" ${pre?.vba===false?'':'checked'}>Knap til indtastning af nye resultater (makro – filen gemmes som .xlsm)</label>
+   <label class="row"><input type="checkbox" id="x-ov" ${pre?.ov===false?'':'checked'}>Oversigtsark med status for hver QC</label>
    <label class="row"><input type="checkbox" id="x-log" ${pre?.log===false?'':'checked'}>QC-log for de valgte analytter</label>
   </fieldset>
   <fieldset><legend>Kørsler</legend>
@@ -1286,11 +1841,11 @@ async function exportExcel(){
  const ids=$$('#xform input[name=xa]').filter(c=>c.checked).map(c=>c.value);
  if(!ids.length){$('#x-err').textContent='Vælg mindst én analyt.';return}
  let last=0;if($('#xform input[name=xr]:checked')?.value==='last'){last=parseInt($('#x-last').value,10);if(!(last>=1)){$('#x-err').textContent='Skriv hvor mange kørsler der skal med (mindst 1).';$('#x-last').focus();return}}
- const opt={ids,ov:$('#x-ov').checked,log:$('#x-log').checked,rowColor:$('#x-row').checked,last};
+ const opt={ids,vba:$('#x-vba').checked,ov:$('#x-ov').checked,log:$('#x-log').checked,rowColor:$('#x-row').checked,last};
  try{localStorage.setItem(XSEL,JSON.stringify({...opt,known:analytes().map(a=>a.id)}))}catch{}
  let bytes;try{bytes=buildXlsx(opt)}catch(e){console.error(e);toast('Excel-filen kunne ikke dannes.');return}
  closeDlg();
- const name=(set_().wb||'QC_projektmappe').replace(/[\\\/:*?"<>|]/g,'_')+'.xlsx';
+ const name=(set_().wb||'QC_projektmappe').replace(/[\\\/:*?"<>|]/g,'_')+(opt.vba?'.xlsm':'.xlsx');
  if(await saveFile(name,new Blob([bytes]))){const d=new Date();saveSettings({lastExport:`${dDK(today())} ${nowT()}`});toast('Excel-projektmappen er gemt.');$('#nav').innerHTML=navHTML()}
 }
 async function exportCSV(){
