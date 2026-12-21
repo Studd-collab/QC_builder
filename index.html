@@ -163,6 +163,7 @@ figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;al
 .spr{fill:var(--rej-m);stroke:var(--card)}
 
 /* input sheet */
+.cell.baddec{border-color:var(--rej)!important;box-shadow:0 0 0 1px var(--rej)}
 .cell{font-weight:700;text-align:right;background:var(--in-bg)!important;border:1px solid var(--in-bd)!important;border-radius:3px!important;min-height:32px!important;padding:0 8px!important;font-variant-numeric:tabular-nums;width:100%;min-width:70px}
 .cell.l{text-align:left}
 .off{display:flex;align-items:center;justify-content:center;min-height:30px;background:repeating-linear-gradient(135deg,light-dark(#F2F2F2,#2a2b2d) 0 6px,light-dark(#E8E8E8,#313235) 6px 12px);color:var(--mut);font-size:12px;border-radius:3px;white-space:nowrap;padding:0 6px}
@@ -613,17 +614,25 @@ function delPart(kind,pid){
 }
 
 /* ---------- view: input ---------- */
+// a result must be typed with exactly the analyte's number of decimals (Dec.)
+const decsOf=t=>{t=String(t??'').trim().replace(/\s/g,'');const m=t.match(/[.,](\d*)$/);return m?m[1].length:0};
+const decOK=(t,d)=>decsOf(t)===d;
+const decTxt=d=>d===0?'uden decimaler':d===1?'med 1 decimal':`med ${d} decimaler`;
+const decEx=d=>fmt(10,d);
 function preview(a,v){const runs=runsOf(a.id);const ev=evalRuns(a,runs.concat([{id:'_p',aid:a.id,no:(runs.at(-1)?.no||0)+1,vals:v}]));return ev.out.at(-1)}
 function rowCalc(a){
  const raw=(inp.vals[a.id]||[]).slice(0,a.n),v=raw.map(num);
  if(!raw.some(x=>String(x??'').trim()))return{empty:true};
  const ok=v.filter(isFinite);if(!ok.length)return{bad:true};
- const p=preview(a,ok);return{p,partial:ok.length<a.n,bad:ok.length!==raw.filter(x=>String(x??'').trim()).length};
+ const filled=raw.filter(x=>String(x??'').trim()),d=a.dec??2;
+ if(ok.length===filled.length&&filled.some(x=>!decOK(x,d)))return{dec:true};
+ const p=preview(a,ok);return{p,partial:ok.length<a.n,bad:ok.length!==filled.length};
 }
 function rowCells(a){
  const c=rowCalc(a),d=a.dec??2;
  if(c.empty)return['','','<span class="hint">Ikke udfyldt</span>',''];
  if(c.bad)return['','','<span class="pill rej">Ugyldigt tal</span>','rej'];
+ if(c.dec)return['','',`<span class="pill rej">Skriv ${decTxt(d)}</span>`,'rej'];
  const p=c.p,cls=p.st==='rej'?'rej':p.st==='warn'?'warn':'';
  return[fmt(p.mean,d+1),`<span class="zc ${cls}">${fmt(p.z,2)}</span>`,c.partial?`<span class="pill warn">${(inp.vals[a.id]||[]).slice(0,a.n).filter(x=>String(x??'').trim()).length} af ${a.n} udfyldt</span>`:pill(p.st,p.hit),c.partial?'':cls];
 }
@@ -638,7 +647,7 @@ function vInput(){
  const nextNo=Math.max(0,...Object.values(S.runs).map(r=>r.no||0))+1;
  const rows=A.map(a=>{const[m,z,s,cls]=rowCells(a);
   return `<tr id="row-${esc(a.id)}" class="${cls?'r-'+cls:''}"><td><b>${esc(a.name)}</b></td><td>${esc(a.unit)}</td><td>${esc(a.lot)}</td><td class="num" style="text-align:center">${esc(a.n)}</td>${
-   Array.from({length:maxN},(_,j)=>j<a.n?`<td><input class="cell" inputmode="decimal" id="v-${esc(a.id)}-${j}" data-v="${esc(a.id)}" data-j="${j}" value="${esc((inp.vals[a.id]||[])[j]||'')}" aria-label="${esc(a.name)} resultat ${j+1}" autocomplete="off"></td>`:'<td><div class="off">bruges ikke</div></td>').join('')
+   Array.from({length:maxN},(_,j)=>j<a.n?`<td><input inputmode="decimal" id="v-${esc(a.id)}-${j}" class="cell${String((inp.vals[a.id]||[])[j]??'').trim()&&!decOK((inp.vals[a.id]||[])[j],a.dec??2)?' baddec':''}" data-v="${esc(a.id)}" data-j="${j}" value="${esc((inp.vals[a.id]||[])[j]||'')}" aria-label="${esc(a.name)} resultat ${j+1}" autocomplete="off"></td>`:'<td><div class="off">bruges ikke</div></td>').join('')
   }<td class="num" id="m-${esc(a.id)}">${m}</td><td class="num" id="z-${esc(a.id)}">${z}</td><td id="s-${esc(a.id)}">${s}</td><td><input class="cell l" id="c-${esc(a.id)}" data-c="${esc(a.id)}" value="${esc(inp.cmt[a.id]||'')}" aria-label="Bemærkning ${esc(a.name)}" style="min-width:140px;font-weight:400"></td></tr>`}).join('');
  return `<div class="xl" style="display:flex;flex-direction:column;gap:20px">
  <div class="head"><div><h1>QC-input — dagens kørsel</h1><p>Skriv resultaterne fra papirskemaet i de gule celler, og tryk derefter på Indsend kørsel. Analytter uden resultater springes over.</p></div>
@@ -672,6 +681,7 @@ function submitRun(force){
   const v=raw.map(num);
   if(filled.length<a.n)errs.push(`${a.name}: ${filled.length} af ${a.n} bestemmelser er udfyldt.`);
   else if(v.some(x=>!isFinite(x)))errs.push(`${a.name}: et resultat er ikke et gyldigt tal.`);
+  else if(filled.some(x=>!decOK(x,a.dec??2)))errs.push(`${a.name}: skriv resultaterne ${decTxt(a.dec??2)}, fx ${decEx(a.dec??2)}.`);
   else{const p=preview(a,v);if(isFinite(p.z)&&Math.abs(p.z)>6)odd.push(`${a.name}: ${v.map(x=>fmt(x,a.dec)).join(' · ')} giver z = ${fmt(p.z,2)}`);items.push({a,v})}
  });
  if(!String(inp.init).trim())errs.push('Skriv operatørens initialer.');
@@ -1148,6 +1158,30 @@ Private Function ParseNum(ByVal s As String, ByRef v As Double) As Boolean
     ParseNum = True
 End Function
 
+Private Function AntalDec(ByVal s As String) As Long
+    Dim p As Long
+    s = Replace(Trim$(s), " ", "")
+    p = InStrRev(s, ",")
+    If InStrRev(s, ".") > p Then p = InStrRev(s, ".")
+    If p > 0 Then AntalDec = Len(s) - p
+End Function
+
+Private Function DecOK(ByVal i As Long, ByVal s As String) As Boolean
+    DecOK = (AntalDec(s) = Val(CStr(Cfg(i, 17))))
+End Function
+
+Private Function DecTxt(ByVal i As Long) As String
+    Dim d As Long
+    d = Val(CStr(Cfg(i, 17)))
+    If d = 0 Then
+        DecTxt = "uden decimaler"
+    ElseIf d = 1 Then
+        DecTxt = "med 1 decimal"
+    Else
+        DecTxt = "med " & d & " decimaler"
+    End If
+End Function
+
 Private Function Limits(ByVal i As Long, ByRef t As Double, ByRef sd As Double) As Boolean
     Dim a As Variant, b As Variant
     a = WsOf(i).Range(CStr(Cfg(i, 15))).Value
@@ -1343,6 +1377,11 @@ Private Sub ShowZ(ByVal key As String)
         lb.ForeColor = RGB(192, 0, 0)
         Exit Sub
     End If
+    If Not DecOK(i, tb.Value) Then
+        lb.Caption = "skriv " & DecTxt(i)
+        lb.ForeColor = RGB(192, 0, 0)
+        Exit Sub
+    End If
     If Not Limits(i, t, sd) Then Exit Sub
     z = Round((v - t) / sd, 9)
     lb.Caption = "z " & Format(z, "0.00")
@@ -1412,6 +1451,10 @@ Private Sub SaveRun()
             If Len(Trim$(s)) > 0 Then
                 If Not ParseNum(s, v) Then
                     Fejl Navn(i) & ": """ & s & """ er ikke et tal.", Body.Controls("v" & k & "_" & j)
+                    Exit Sub
+                End If
+                If Not DecOK(i, s) Then
+                    Fejl Navn(i) & ": """ & s & """ skal skrives " & DecTxt(i) & ".", Body.Controls("v" & k & "_" & j)
                     Exit Sub
                 End If
                 cnt = cnt + 1
@@ -1621,7 +1664,7 @@ function buildXlsx(opt={}){
  // analyte sheets: one sheet per analyte with its levels side by side (Shewhart layout)
  const LVF=[F.lv0,F.lv1,F.lv2,F.lv3],LVT=[F.lt0,F.lt1,F.lt2,F.lt3];
  SH.forEach(S_=>{
-  const name=S_.name,sw=sheetW(X.len),cfs=[],names=[],q=`'${name.replace(/'/g,"''")}'`;let pr=1,anchors='',drels='',nch=0;
+  const name=S_.name,sw=sheetW(X.len),cfs=[],dvs=[],names=[],q=`'${name.replace(/'/g,"''")}'`;let pr=1,anchors='',drels='',nch=0;
   const P=()=>pr++;
   const sR=S_.list[0],R=sR.rules||{},on=k=>R[k]&&R[k].on;
   sw.set(8,0,`${CHARTS[sR.chart]?.[0]} · ${+sR.n||1} bestemmelse(r) pr. kørsel · ${sR.lim==='calc'?'grænser beregnet af de første '+sR.calcN+' kørsler':'fast target'} · Regler: ${RULES.filter(([k])=>on(k)).map(([k])=>k+(R[k].act==='rej'?' afvis':' advarsel')).join(', ')||'ingen'} · Target, SD${(+sR.n||1)>1?' og range-grænse':''} (gule felter) kan rettes · Nye kørsler ${withVba?'indtastes med knappen "Indtast QC-resultater" eller ':''}skrives direkte i tabellen`,st(4,0,0,0));
@@ -1711,6 +1754,8 @@ function buildXlsx(opt={}){
     }
    }
    // colours: z per determination green / yellow / red, range green / red against the range limit, status and (optionally) the row
+   {const tl=colL(cB)+r0,dt=d===0?'uden decimaler':d===1?'med 1 decimal':`med ${d} decimaler`;
+    dvs.push(`<dataValidation type="custom" allowBlank="1" showErrorMessage="1" errorTitle="Forkert antal decimaler" error="${xe(`Skriv resultatet ${dt}, fx ${fmt(10,d)}.`)}" sqref="${tl}:${colL(cB+n-1)}${rE}"><formula1>AND(ISNUMBER(${tl}),ROUND(${tl},${d})=${tl})</formula1></dataValidation>`)}
    const zc=colL(cZ)+r0;
    cfs.push(`<conditionalFormatting sqref="${colL(cZ)}${r0}:${colL(cZ+n-1)}${rE}"><cfRule type="expression" dxfId="6" priority="${P()}"><formula>AND(ISNUMBER(${zc}),ABS(${zc})&gt;=3)</formula></cfRule><cfRule type="expression" dxfId="5" priority="${P()}"><formula>AND(ISNUMBER(${zc}),ABS(${zc})&gt;=2)</formula></cfRule><cfRule type="expression" dxfId="4" priority="${P()}"><formula>ISNUMBER(${zc})</formula></cfRule></conditionalFormatting>`);
    if(n>1){const rc=Rc+r0;cfs.push(`<conditionalFormatting sqref="${Rc}${r0}:${Rc}${rE}"><cfRule type="expression" dxfId="6" priority="${P()}"><formula>AND(ISNUMBER(${rc}),ISNUMBER(${RL}),${rc}&gt;=${RL})</formula></cfRule><cfRule type="expression" dxfId="4" priority="${P()}"><formula>AND(ISNUMBER(${rc}),ISNUMBER(${RL}))</formula></cfRule></conditionalFormatting>`)}
@@ -1746,7 +1791,7 @@ function buildXlsx(opt={}){
   for(let c=0;c<widths.length;c++)if(widths[c]==null)widths[c]=9;
   if(withVba)anchors=btn(1000,0,5,4,7)+anchors;
   const drawing=anchors?wsDr(anchors):'',rels=anchors?relsX(drels):'';
-  sheets.push({name,xml:sw.xml(widths,drawing?'<drawing r:id="rId1"/>':'',0,cfs.join(''),hideCols),drawing,drels:rels,names});
+  sheets.push({name,xml:sw.xml(widths,drawing?'<drawing r:id="rId1"/>':'',0,cfs.join('')+(dvs.length?`<dataValidations count="${dvs.length}">${dvs.join('')}</dataValidations>`:''),hideCols),drawing,drels:rels,names});
  });
  // log
  const lg=sheetW();lg.set(1,0,'QC-log',st(3,0,0,0));
@@ -1925,7 +1970,7 @@ const main=$('#main');
 main.addEventListener('input',e=>{
  const t=e.target;
  if((t.dataset.f||t.dataset.cf||t.dataset.lf||t.dataset.xf)&&t.type!=='radio'&&t.tagName!=='SELECT'&&t.type!=='checkbox')return setField(t);
- if(t.dataset.v){const a=t.dataset.v;(inp.vals[a]||(inp.vals[a]=[]))[+t.dataset.j]=t.value;patchRow(a);return}
+ if(t.dataset.v){const a=t.dataset.v;(inp.vals[a]||(inp.vals[a]=[]))[+t.dataset.j]=t.value;const sa=SA(a);t.classList.toggle('baddec',!!(sa&&t.value.trim()&&!decOK(t.value,sa.dec??2)));patchRow(a);return}
  if(t.dataset.c){inp.cmt[t.dataset.c]=t.value;return}
  if(t.dataset.i){inp[t.dataset.i]=t.value;return}
 });
