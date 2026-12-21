@@ -314,21 +314,26 @@ function evalRuns(a,runs){
   const v=vals(r),mean=avg(v),rng=v.length>1?Math.max(...v)-Math.min(...v):null,s=v.length>1?sdv(v):null;
   const z=L&&isFinite(mean)?(mean-L.m)/L.s:NaN;
   const prev=out[i-1],mr=prev&&isFinite(prev.mean)&&isFinite(mean)?Math.abs(mean-prev.mean):null;
-  const hit=[];
+  const hit=[],zv=L?v.map(x=>(x-L.m)/L.s):[];
   if(L&&isFinite(z)){
+   // the rules look at the run's mean and at every single determination (in run order, across runs)
    const zs=out.slice(Math.max(0,i-9)).map(o=>o.z).concat(z);
    const last=n=>zs.length>=n&&zs.slice(-n).every(isFinite)?zs.slice(-n):null;
-   if(on('1-3s')&&Math.abs(z)>3)hit.push('1-3s');
-   if(on('2-2s')){const l=last(2);if(l&&(l.every(x=>x>2)||l.every(x=>x<-2)))hit.push('2-2s')}
+   const meanSide=(n,t)=>{const l=last(n);return!!l&&(l.every(x=>x>t)||l.every(x=>x<-t))};
+   const seq=out.slice(Math.max(0,i-10)).flatMap(o=>o.zv||[]).concat(zv),cur=zv.length;
+   const win=(w,f)=>{for(let e=seq.length-cur;e<seq.length;e++){if(e-w+1>=0&&seq.slice(e-w+1,e+1).every(f))return true}return false};
+   const side=(w,t)=>win(w,x=>x>t)||win(w,x=>x<-t),any=t=>Math.abs(z)>t||zv.some(x=>Math.abs(x)>t);
+   if(on('1-3s')&&any(3))hit.push('1-3s');
+   if(on('2-2s')&&(meanSide(2,2)||side(2,2)))hit.push('2-2s');
    if(on('R-4s')&&rng!=null&&rng/L.s>4)hit.push('R-4s');
-   if(on('4-1s')){const l=last(4);if(l&&(l.every(x=>x>1)||l.every(x=>x<-1)))hit.push('4-1s')}
-   if(on('10x')){const l=last(10);if(l&&(l.every(x=>x>0)||l.every(x=>x<0)))hit.push('10x')}
-   if(on('1-2s')&&Math.abs(z)>2&&!hit.includes('1-3s'))hit.push('1-2s');
+   if(on('4-1s')&&(meanSide(4,1)||side(4,1)))hit.push('4-1s');
+   if(on('10x')&&(meanSide(10,0)||side(10,0)))hit.push('10x');
+   if(on('1-2s')&&any(2)&&!hit.includes('1-3s'))hit.push('1-2s');
   }
   hit.sort((x,y)=>(R[y].act==='rej')-(R[x].act==='rej'));
   let st=L&&isFinite(z)?'ok':'none';
   hit.forEach(k=>{if(R[k].act==='rej')st='rej';else if(st!=='rej')st='warn'});
-  out.push({r,v,mean,rng,s,z,mr,hit,st});
+  out.push({r,v,mean,rng,s,z,zv,mr,hit,st});
  });
  return{L,out};
 }
@@ -1087,13 +1092,21 @@ function buildXlsx(opt={}){
    ['x̄','+2 SD','−2 SD','+3 SD','−3 SD',sec.key,sec.sym,'Grænse','Advarsel','Afvist','Over grænse','Række','Bånd bund','Bånd SD','z (x̄)'].forEach((h,i)=>{sw.set(hr,cH+i,h,st(4));hideCols.push(cH+i)});
    const M=colL(cM),Zm=colL(cH+14),Rc=cR>=0?colL(cR):'',StC=colL(cSt),SC=colL(cH+5),UC=colL(cH+7),IX=colL(cH+11),No=colL(cNo),Ac=`$${No}$${r0}:$${No}$${rE}`;
    const hs=st(4,0,nfD(d+1)),sNo=st(0,F.grey),sDt=st(0,0,NF.date),sTi=st(0,0,NF.time),sT=st(0),sV=st(0,0,nfD(d)),sM=st(1,F.grey,nfD(d+1)),sZ=st(0,0,NF.d1),sC=st(0,0,0,1,true),sSt=st(1);
-   const conds=r=>{const z=`${Zm}${r}`,c=[];const prev=k=>r-k>=r0;
-    if(on('1-3s'))c.push(['1-3s',`ABS(${z})>3`]);
-    if(on('2-2s')&&prev(1))c.push(['2-2s',`AND(ISNUMBER(${Zm}${r-1}),OR(AND(${z}>2,${Zm}${r-1}>2),AND(${z}<-2,${Zm}${r-1}<-2)))`]);
+   // rules on the run mean (helper column) and on every single determination z, read in run order across rows
+   const conds=r=>{const z=`${Zm}${r}`,c=[];const prev=k=>r-k>=r0,zr=`${colL(cZ)}${r}:${colL(cZ+n-1)}${r}`;
+    const any=t=>`OR(ABS(${z})>${t},COUNTIF(${zr},">${t}")+COUNTIF(${zr},"<-${t}")>0)`;
+    const span=(row,j1,j2,row2=row)=>`${colL(cZ+j1)}${row}:${colL(cZ+j2)}${row2}`;
+    const win=(w,crit)=>{const out=[];for(let j=0;j<n;j++){const P=(r-r0)*n+j,S=P-w+1;if(S<0)continue;const rs=r0+Math.floor(S/n),js=S%n,parts=[];
+      if(rs===r)parts.push(span(r,js,j));else{parts.push(span(rs,js,n-1));if(r-1>=rs+1)parts.push(span(rs+1,0,n-1,r-1));parts.push(span(r,0,j))}
+      out.push(`${parts.map(p=>`COUNTIF(${p},"${crit}")`).join('+')}=${w}`)}return out};
+    const side=(w,t)=>[...win(w,'>'+t),...win(w,t?'<-'+t:'<0')];
+    const orAll=l=>l.length>1?`OR(${l.join(',')})`:l[0];
+    if(on('1-3s'))c.push(['1-3s',any(3)]);
+    if(on('2-2s')){const l=side(2,2);if(prev(1))l.unshift(`AND(ISNUMBER(${Zm}${r-1}),OR(AND(${z}>2,${Zm}${r-1}>2),AND(${z}<-2,${Zm}${r-1}<-2)))`);if(l.length)c.push(['2-2s',orAll(l)])}
     if(on('R-4s')&&n>1)c.push(['R-4s',`AND(ISNUMBER(${Rc}${r}),${SD}<>"",${Rc}${r}/${SD}>4)`]);
-    if(on('4-1s')&&prev(3))c.push(['4-1s',`OR(COUNTIF(${Zm}${r-3}:${z},">1")=4,COUNTIF(${Zm}${r-3}:${z},"<-1")=4)`]);
-    if(on('10x')&&prev(9))c.push(['10x',`OR(COUNTIF(${Zm}${r-9}:${z},">0")=10,COUNTIF(${Zm}${r-9}:${z},"<0")=10)`]);
-    if(on('1-2s'))c.push(['1-2s',on('1-3s')?`AND(ABS(${z})>2,ABS(${z})<=3)`:`ABS(${z})>2`]);
+    if(on('4-1s')){const l=side(4,1);if(prev(3))l.unshift(`OR(COUNTIF(${Zm}${r-3}:${z},">1")=4,COUNTIF(${Zm}${r-3}:${z},"<-1")=4)`);if(l.length)c.push(['4-1s',orAll(l)])}
+    if(on('10x')){const l=side(10,0);if(prev(9))l.unshift(`OR(COUNTIF(${Zm}${r-9}:${z},">0")=10,COUNTIF(${Zm}${r-9}:${z},"<0")=10)`);if(l.length)c.push(['10x',orAll(l)])}
+    if(on('1-2s'))c.push(['1-2s',on('1-3s')?`AND(${any(2)},NOT(${any(3)}))`:any(2)]);
     return c};
    const orF=l=>l.length?`OR(${l.join(',')})`:'FALSE';
    const rngOf=r=>`${colL(cB)}${r}:${colL(cB+n-1)}${r}`;
