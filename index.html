@@ -938,9 +938,9 @@ const colL=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65
 const serial=iso=>{const m=String(iso||'').match(/^(\d{4})-(\d\d)-(\d\d)/);return m?(Date.UTC(+m[1],m[2]-1,+m[3])-Date.UTC(1899,11,30))/864e5:null};
 function styler(){
  const fonts=['<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="16"/><color rgb="FF1F4E79"/><name val="Calibri"/><family val="2"/></font>','<font><i/><sz val="10"/><color rgb="FF595959"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><color rgb="FF1E6B34"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><color rgb="FF6B4E00"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><color rgb="FFA4262C"/><name val="Calibri"/><family val="2"/></font>'];
- const fc=['1F4E79','FFFBEA','E6F4EA','FFF4CE','FDE7E9','F2F2F2'];
+ const fc=['1F4E79','FFFBEA','E6F4EA','FFF4CE','FDE7E9','F2F2F2','B4C6E7','FFE699','C6E0B4','F8CBAD','DDEBF7','FFF2CC','E2EFDA','FCE4D6'];
  const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>',...fc.map(c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`)];
- const F={head:2,yel:3,ok:4,warn:5,rej:6,grey:7};
+ const F={head:2,yel:3,ok:4,warn:5,rej:6,grey:7,lv0:8,lv1:9,lv2:10,lv3:11,lt0:12,lt1:13,lt2:14,lt3:15};
  const NF={d0:1,d1:165,d2:2,d3:166,d4:167,date:164,time:168};
  const xfs=['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'],memo={},meta=[[0,0]];
  // estimated display width (in characters) of a value shown with style s
@@ -951,7 +951,7 @@ function styler(){
  const st=(font=0,fill=0,nf=0,border=1,wrap=false)=>{const k=[font,fill,nf,border,wrap].join();if(memo[k]!=null)return memo[k];meta[xfs.length]=[font,nf];
   xfs.push(`<xf numFmtId="${nf}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0"${nf?' applyNumberFormat="1"':''}${font?' applyFont="1"':''}${fill?' applyFill="1"':''}${border?' applyBorder="1"':''}${wrap?' applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>':'/>'}`);return memo[k]=xfs.length-1};
  const xml=()=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="5"><numFmt numFmtId="168" formatCode="hh:mm"/><numFmt numFmtId="164" formatCode="dd\\-mm\\-yyyy"/><numFmt numFmtId="165" formatCode="0.0"/><numFmt numFmtId="166" formatCode="0.000"/><numFmt numFmtId="167" formatCode="0.0000"/></numFmts><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right><top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="4"><dxf><font><color rgb="FFFFFFFF"/></font></dxf><dxf><font><b/><color rgb="FF6B4E00"/></font><fill><patternFill><bgColor rgb="FFFFF4CE"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FFA4262C"/></font><fill><patternFill><bgColor rgb="FFFDE7E9"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FF1E6B34"/></font></dxf></dxfs></styleSheet>`;
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="5"><numFmt numFmtId="168" formatCode="hh:mm"/><numFmt numFmtId="164" formatCode="dd\\-mm\\-yyyy"/><numFmt numFmtId="165" formatCode="0.0"/><numFmt numFmtId="166" formatCode="0.000"/><numFmt numFmtId="167" formatCode="0.0000"/></numFmts><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right><top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="7"><dxf><font><color rgb="FFFFFFFF"/></font></dxf><dxf><font><b/><color rgb="FF6B4E00"/></font><fill><patternFill><bgColor rgb="FFFFF4CE"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FFA4262C"/></font><fill><patternFill><bgColor rgb="FFFDE7E9"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FF1E6B34"/></font></dxf><dxf><fill><patternFill><bgColor rgb="FF00B050"/></patternFill></fill></dxf><dxf><fill><patternFill><bgColor rgb="FFFFFF00"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FFFFFFFF"/></font><fill><patternFill><bgColor rgb="FFFF0000"/></patternFill></fill></dxf></dxfs></styleSheet>`;
  return{st,F,NF,xml,len};
 }
 function sheetW(len){
@@ -964,7 +964,7 @@ function sheetW(len){
   Object.keys(rows).forEach(r=>{const cs=Object.keys(rows[r]);if(cs.length<2)return;cs.forEach(c=>{if(mk[r+'_'+c])return;const{v,s}=rows[r][c];need(+c,len(s,v))})});
   merges.forEach(([r,c1,c2])=>{const{v,s}=rows[r]?.[c1]||{},x=len(s,v)+2.5;let sum=0;for(let c=c1;c<=c2;c++)sum+=w[c]||9;if(sum<x){const add=(x-sum)/(c2-c1+1);for(let c=c1;c<=c2;c++)w[c]=Math.ceil((w[c]||9)+add)}});
   return w};
- const xml=(widths0,extra='',frozen=0,mid='')=>{const widths=fit(widths0);
+ const xml=(widths0,extra='',frozen=0,mid='',hidden=[])=>{const widths=fit(widths0),hid=new Set(hidden);for(const c of hid)if(widths[c]==null)widths[c]=9;for(let c=0;c<widths.length;c++)if(widths[c]==null)widths[c]=9;
   if(merges.length)mid=`<mergeCells count="${merges.length}">${merges.map(([r,c1,c2])=>`<mergeCell ref="${colL(c1)}${r}:${colL(c2)}${r}"/>`).join('')}</mergeCells>`+mid;
   const body=Object.keys(rows).map(Number).sort((a,b)=>a-b).map(r=>`<row r="${r}">${Object.keys(rows[r]).map(Number).sort((a,b)=>a-b).map(c=>{const{v,s,f}=rows[r][c],ref=colL(c)+r,sa=s?` s="${s}"`:'';
    if(f!=null){const isS=typeof v==='string';return `<c r="${ref}"${sa}${isS?' t="str"':''}><f>${xe(f)}</f>${v==null||(typeof v==='number'&&!isFinite(v))?'':`<v>${isS?xe(v):v}</v>`}</c>`}
@@ -972,7 +972,7 @@ function sheetW(len){
    if(typeof v==='number')return `<c r="${ref}"${sa}><v>${v}</v></c>`;
    return `<c r="${ref}"${sa} t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`}).join('')}</row>`).join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="A1:${colL(Math.max(0,maxC))}${Math.max(1,maxR)}"/><sheetViews><sheetView workbookViewId="0">${frozen?`<pane ySplit="${frozen}" topLeftCell="A${frozen+1}" activePane="bottomLeft" state="frozen"/>`:''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${widths.length?`<cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>`:''}<sheetData>${body}</sheetData>${mid}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><ignoredErrors><ignoredError sqref="A1:XFD1048576" numberStoredAsText="1"/></ignoredErrors>${extra}</worksheet>`};
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="A1:${colL(Math.max(0,maxC))}${Math.max(1,maxR)}"/><sheetViews><sheetView workbookViewId="0">${frozen?`<pane ySplit="${frozen}" topLeftCell="A${frozen+1}" activePane="bottomLeft" state="frozen"/>`:''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${widths.length?`<cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"${hid.has(i)?' hidden="1"':''}/>`).join('')}</cols>`:''}<sheetData>${body}</sheetData>${mid}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><ignoredErrors><ignoredError sqref="A1:XFD1048576" numberStoredAsText="1"/></ignoredErrors>${extra}</worksheet>`};
  return{set,merge,xml};
 }
 function chartXML(title,sname,cats,series,yfmt,ymin,ymax,unit){
@@ -986,7 +986,7 @@ function chartXML(title,sname,cats,series,yfmt,ymin,ymax,unit){
  const lSer=lines.map(s=>{const k=i++;if(s.legend===false)hide.push(k);return `<c:ser><c:idx val="${k}"/><c:order val="${k}"/><c:tx><c:v>${xe(s.name)}</c:v></c:tx><c:spPr>${s.noLine?'<a:ln><a:noFill/></a:ln>':`<a:ln w="${s.w||12700}" cap="rnd">${sp(s.color)}<a:prstDash val="${s.dash||'solid'}"/><a:round/></a:ln>`}</c:spPr>${s.sym?mk(s.sym,s.size||9,s.color):s.marker?mk('circle',7,s.color):'<c:marker><c:symbol val="none"/></c:marker>'}${cv(s)}<c:smooth val="0"/></c:ser>`}).join('');
  const ax='<c:axId val="5001"/><c:axId val="5002"/>',txt=(sz,c='404040')=>`<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${sz}">${sp(c)}</a:defRPr></a:pPr><a:endParaRPr lang="da-DK"/></a:p></c:txPr>`;
  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr><a:r><a:rPr lang="da-DK" sz="1200" b="1">${sp('1F4E79')}</a:rPr><a:t>${xe(title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>${aSer?`<c:areaChart><c:grouping val="stacked"/><c:varyColors val="0"/>${aSer}${ax}</c:areaChart>`:''}<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${lSer}<c:marker val="1"/>${ax}</c:lineChart><c:catAx><c:axId val="5001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="da-DK" sz="900"/><a:t>Kørsel</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr><a:ln w="9525">${sp('BFBFBF')}</a:ln></c:spPr>${txt(900)}<c:crossAx val="5002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx><c:valAx><c:axId val="5002"/><c:scaling><c:orientation val="minMax"/>${ymax!=null?`<c:max val="${ymax}"/>`:''}${ymin!=null?`<c:min val="${ymin}"/>`:''}</c:scaling><c:delete val="0"/><c:axPos val="l"/>${aSer?'':`<c:majorGridlines><c:spPr><a:ln w="6350">${sp('EEEEEE')}</a:ln></c:spPr></c:majorGridlines>`}<c:numFmt formatCode="${yfmt}" sourceLinked="0"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln w="9525">${sp('BFBFBF')}</a:ln></c:spPr>${txt(900)}<c:crossAx val="5001"/><c:crosses val="autoZero"/><c:crossBetween val="midCat"/>${unit?`<c:majorUnit val="${unit}"/>`:''}</c:valAx><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr></c:plotArea><c:legend><c:legendPos val="b"/>${hide.map(k=>`<c:legendEntry><c:idx val="${k}"/><c:delete val="1"/></c:legendEntry>`).join('')}<c:overlay val="0"/>${txt(900)}</c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr>${sp('FFFFFF')}<a:ln w="9525">${sp('D9D9D9')}</a:ln></c:spPr></c:chartSpace>`;
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr><a:r><a:rPr lang="da-DK" sz="1200" b="1">${sp('1F4E79')}</a:rPr><a:t>${xe(title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>${aSer?`<c:areaChart><c:grouping val="stacked"/><c:varyColors val="0"/>${aSer}${ax}</c:areaChart>`:''}<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${lSer}<c:marker val="1"/>${ax}</c:lineChart><c:catAx><c:axId val="5001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="da-DK" sz="900"/><a:t>Kørsel</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr><a:ln w="9525">${sp('BFBFBF')}</a:ln></c:spPr>${txt(900)}<c:crossAx val="5002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx><c:valAx><c:axId val="5002"/><c:scaling><c:orientation val="minMax"/>${ymax!=null?`<c:max val="${ymax}"/>`:''}${ymin!=null?`<c:min val="${ymin}"/>`:''}</c:scaling><c:delete val="0"/><c:axPos val="l"/>${aSer?'':`<c:majorGridlines><c:spPr><a:ln w="6350">${sp('EEEEEE')}</a:ln></c:spPr></c:majorGridlines>`}<c:numFmt formatCode="${yfmt}" sourceLinked="0"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln w="9525">${sp('BFBFBF')}</a:ln></c:spPr>${txt(900)}<c:crossAx val="5001"/><c:crosses val="autoZero"/><c:crossBetween val="midCat"/>${unit?`<c:majorUnit val="${unit}"/>`:''}</c:valAx><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr></c:plotArea><c:legend><c:legendPos val="b"/>${hide.map(k=>`<c:legendEntry><c:idx val="${k}"/><c:delete val="1"/></c:legendEntry>`).join('')}<c:overlay val="0"/>${txt(900)}</c:legend><c:plotVisOnly val="0"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr>${sp('FFFFFF')}<a:ln w="9525">${sp('D9D9D9')}</a:ln></c:spPr></c:chartSpace>`;
 }
 const anchor=(id,rid,c1,r1,c2,r2)=>`<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>${c1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${r1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>${c2}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${r2}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id+1}" name="Diagram ${id}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="${rid}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`;
 function buildXlsx(opt={}){
@@ -1000,13 +1000,15 @@ function buildXlsx(opt={}){
  const uniq=n=>{let b=n.slice(0,31),k=b,i=2;while(names[k.toLowerCase()])k=b.slice(0,28)+' ('+i+++')';names[k.toLowerCase()]=1;return k};
  uniq('Oversigt');uniq('QC-log');
  // geometry: every QC sheet has its exported runs from row r0, then CAP formula rows that pull new results typed on Oversigt
- const CAP=withOv?250:0,SN={},G={};
- const B0=4,tfrac=t=>{const m=String(t||'').match(/^(\d{1,2}):(\d\d)/);return m?(+m[1]*60+ +m[2])/1440:null};
- const geo=a=>{const n=+a.n||1,O=EV[a.id].out,H=['Kørsel','Dato','Tid','Init.'];for(let j=0;j<n;j++)H.push('Best. '+(j+1));
-  const cM=H.length;H.push(n>1?'Middel':'Værdi');const cR=n>1?H.length:-1;if(n>1)H.push('Range');
-  const cZ=H.length;H.push('z-score');const cRule=H.length;H.push('Regel');const cSt=H.length;H.push('Status');const cC=H.length;H.push('Kommentar / korrigerende handling');
-  const cH=H.length+1,r0=10,rN=r0+O.length-1;return{n,H,cM,cR,cZ,cRule,cSt,cC,cH,r0,rN,rE:Math.max(rN+CAP,r0)}};
- A.forEach(a=>{SN[a.id]=uniq(sheetName(a));G[a.id]=geo(a)});
+ const CAP=withOv?250:0,SN={},G={},SH=[],shMap={};
+ const tfrac=t=>{const m=String(t||'').match(/^(\d{1,2}):(\d\d)/);return m?(+m[1]*60+ +m[2])/1440:null};
+ // one sheet per analyte of a setup; its levels sit side by side in blocks, hidden chart/rule helper columns follow, charts to the right
+ A.forEach(a=>{const k=a.setId+'|'+a.cid;let s=shMap[k];if(!s){s=shMap[k]={list:[],title:a.comp||a.name};SH.push(s)}s.list.push(a)});
+ SH.forEach(s=>{s.name=uniq(sheetName({name:s.title}));let b=0;
+  s.list.forEach((a,i)=>{const n=+a.n||1,O=EV[a.id].out;let c=b;const g={k:i,n,b,cNo:c++,cD:c++,cT:c++,cI:c++,cB:c};c+=n;g.cM=n>1?c++:g.cB;g.cZ=c;c+=n;g.cR=n>1?c++:-1;g.cRule=c++;g.cSt=c++;g.cC=c++;g.end=c;b=c+1;
+   g.r0=10;g.rN=g.r0+O.length-1;g.rE=Math.max(g.rN+CAP,g.r0);SN[a.id]=s.name;G[a.id]=g});
+  s.list.forEach((a,i)=>{const g=G[a.id];g.cH=b+i*15;g.cIX=g.cH+11;g.cZM=g.cH+14});
+  s.cc=b+s.list.length*15+1});
  const qn=id=>`'${SN[id].replace(/'/g,"''")}'`;
  // input grid on Oversigt (laid out like QC-input in the app): Dato, Tid, Init., then per QC its determinations, z, status and comment, grouped by analysegruppe
  const gH=5+A.length+1,gT=gH+1,g0=gT+4,g1=g0+CAP-1,GC={},gOrd=[],AG=[];let gC=3;
@@ -1021,8 +1023,8 @@ function buildXlsx(opt={}){
  oh.forEach((h,c)=>ov.set(4,c,h,st(2,F.head)));
  A.forEach((a,i)=>{const ev=EV[a.id],l=ev.out.at(-1),r=5+i,d=a.dec??2,L=ev.L,g=G[a.id],q=qn(a.id);
   const vals_=[a.name,a.unit,a.lot,CHARTS[a.chart]?.[0],+a.n,L?L.m:null,L?L.s:null,ev.out.length,l?serial(l.r.date):null,l?l.mean:null,l?l.z:null,l?l.hit.join(', '):'',l?ST[l.st]:'Ingen kørsler',ev.out.filter(x=>x.st==='warn').length,ev.out.filter(x=>x.st==='rej').length,ev.out.filter(x=>x.hit.length&&!x.r.logged).length];
-  const rg=c=>`${q}!$${colL(c)}$${g.r0}:$${colL(c)}$${g.rE}`,last=c=>`LOOKUP(2,1/(${rg(0)}<>""),${rg(c)})`;
-  const fx=[,,,,,,,`COUNT(${rg(0)})`,`IFERROR(${last(1)},"")`,`IFERROR(${last(g.cM)},"")`,`IFERROR(${last(g.cZ)},"")`,`IFERROR(${last(g.cRule)}&"","")`,
+  const rg=c=>`${q}!$${colL(c)}$${g.r0}:$${colL(c)}$${g.rE}`,last=c=>`LOOKUP(2,1/(${rg(g.cNo)}<>""),${rg(c)})`;
+  const fx=[,,,,,,,`COUNT(${rg(g.cNo)})`,`IFERROR(${last(g.cD)},"")`,`IFERROR(${last(g.cM)},"")`,`IFERROR(${last(g.cZM)},"")`,`IFERROR(${last(g.cRule)}&"","")`,
    `IF(H${r}=0,"Ingen kørsler",IFERROR(IF(${last(g.cSt)}&""="OK","I kontrol",IF(${last(g.cSt)}&""="","Ingen grænser",${last(g.cSt)}&"")),""))`,`COUNTIF(${rg(g.cSt)},"Advarsel")`,`COUNTIF(${rg(g.cSt)},"Afvist")`];
   vals_.forEach((v,c)=>ov.set(r,c,v,st(c===0||c===12?1:0,0,c===8?NF.date:c===5||c===6||c===9?nfD(d+1):c===10?2:0),withOv?fx[c]:undefined));
  });
@@ -1041,9 +1043,9 @@ function buildXlsx(opt={}){
    for(let j=0;j<n+3;j++)ov.set(gT+2,c+j,j?'':`${a.name}${a.unit?' ('+a.unit+')':''}${a.lot?' · lot '+a.lot:''}`,hd2);ov.merge(gT+2,c,c+n+2);
    for(let j=0;j<n;j++)ov.set(gT+3,c+j,'Best. '+(j+1),hd);
    ov.set(gT+3,c+n,'z-score',hd);ov.set(gT+3,c+n+1,'Status',hd);ov.set(gT+3,c+n+2,'Kommentar',hd);
-   const sr=col=>`${q}!$${colL(col)}$${g.r0}:$${colL(col)}$${g.rE}`,m=`MATCH(ROW(),${sr(g.cH+11)},0)`,S_=colL(c+n+1);
+   const sr=col=>`${q}!$${colL(col)}$${g.r0}:$${colL(col)}$${g.rE}`,m=`MATCH(ROW(),${sr(g.cIX)},0)`,S_=colL(c+n+1);
    for(let r=g0;r<=g1;r++){
-    ov.set(r,c+n,'',sZ,`IFERROR(INDEX(${sr(g.cZ)},${m})+0,"")`);
+    ov.set(r,c+n,'',sZ,`IFERROR(INDEX(${sr(g.cZM)},${m})+0,"")`);
     ov.set(r,c+n+1,'',sS,`IFERROR(INDEX(${sr(g.cSt)},${m})&IF(INDEX(${sr(g.cRule)},${m})&""="",""," "&INDEX(${sr(g.cRule)},${m})),"")`);
     ov.set(r,c+n+2,null,sCm)}
    ovCF.push(`<conditionalFormatting sqref="${colL(c+n)}${g0}:${S_}${g1}"><cfRule type="expression" dxfId="2" priority="${10+c}"><formula>LEFT($${S_}${g0},6)="Afvist"</formula></cfRule><cfRule type="expression" dxfId="1" priority="${11+c}"><formula>LEFT($${S_}${g0},8)="Advarsel"</formula></cfRule><cfRule type="expression" dxfId="3" priority="${12+c}"><formula>$${S_}${g0}="OK"</formula></cfRule></conditionalFormatting>`)});
@@ -1052,121 +1054,132 @@ function buildXlsx(opt={}){
  }
  const ovW=[12,8,8];while(ovW.length<gC)ovW.push(9);AG.forEach(a=>{const c=GC[a.id]+G[a.id].n;ovW[c+1]=Math.max(ovW[c+1],16);ovW[c+2]=Math.max(ovW[c+2],22)});
  if(withOv)sheets.push({name:'Oversigt',xml:ov.xml(ovW,'',0,ovCF.join(''))});
- // analyte sheets
- A.forEach(a=>{
-  const name=SN[a.id],ev=EV[a.id],O=ev.out,L=ev.L,d=a.dec??2,sw=sheetW(X.len),sec=secData(a,ev),g=G[a.id];
-  const{n,H,cM,cR,cZ,cRule,cSt,cC,cH,r0,rN,rE}=g,q=qn(a.id),cfs=[],names=[];
-  sw.set(1,0,`${a.name} · ${CHARTS[a.chart]?.[0]}`,st(3,0,0,0));
-  sw.set(2,0,`${n} bestemmelse(r) pr. kørsel · ${a.lim==='calc'?'grænser beregnet af de første '+a.calcN+' kørsler':'fast target'} · Regler: ${RULES.filter(([k])=>a.rules?.[k]?.on).map(([k])=>k+(a.rules[k].act==='rej'?' afvis':' advarsel')).join(', ')||'ingen'}${CAP?' · Nye kørsler indtastes på arket Oversigt':''}`,st(4,0,0,0));
-  const lab=st(0,F.grey),val=st(1),num_=st(1,0,nfD(d+1)),yel=st(1,F.yel,nfD(d+1));
-  [['Analyt',a.name],['Enhed',a.unit],['Kontrol-lot',a.lot],['Bestemmelser',n]].forEach(([k,v],i)=>{sw.set(4+i,0,k,lab);sw.set(4+i,1,v,val)});
-  sw.set(4,3,'Target middelværdi',lab);sw.set(4,4,L?L.m:null,yel);
-  sw.set(5,3,'Target SD',lab);sw.set(5,4,L?L.s:null,yel);
-  sw.set(6,3,'−2 SD / +2 SD',lab);sw.set(6,4,L?L.m-2*L.s:null,num_,'IF(E5="","",E4-2*E5)');sw.set(6,5,L?L.m+2*L.s:null,num_,'IF(E5="","",E4+2*E5)');
-  sw.set(7,3,'−3 SD / +3 SD',lab);sw.set(7,4,L?L.m-3*L.s:null,num_,'IF(E5="","",E4-3*E5)');sw.set(7,5,L?L.m+3*L.s:null,num_,'IF(E5="","",E4+3*E5)');
-  const HH=['x̄','+2 SD','−2 SD','+3 SD','−3 SD',sec.key,sec.sym,'ØKG','Advarsel','Afvist','Over ØKG','Række','Bånd bund','Bånd SD'];
-  const hr=9;
-  H.forEach((h,c)=>sw.set(hr,c,h,st(2,F.head)));HH.forEach((h,i)=>sw.set(hr,cH+i,h,st(2,F.head)));
-  sw.set(hr-1,cH,'Hjælpekolonner til kortene – skal ikke udfyldes',st(4,0,0,0));
-  const M=colL(cM),Zc=colL(cZ),Rc=cR>=0?colL(cR):'',StC=colL(cSt),SC=colL(cH+5),UC=colL(cH+7),IX=colL(cH+11),Ac=`$A$${r0}:$A$${rE}`;
-  const means=fin(O.map(o=>o.mean));
-  sw.set(4,7,'Kørsler',lab);sw.set(4,8,O.length,val,`COUNT(${Ac})`);
-  sw.set(5,7,'Observeret middel',lab);sw.set(5,8,means.length?avg(means):null,num_,`IFERROR(AVERAGE(${M}${r0}:${M}${rE}),"")`);
-  sw.set(6,7,'Observeret SD',lab);sw.set(6,8,means.length>1?sdv(means):null,num_,`IFERROR(STDEV(${M}${r0}:${M}${rE}),"")`);
-  sw.set(7,7,'Observeret CV %',lab);sw.set(7,8,means.length>1?sdv(means)/avg(means)*100:null,st(1,0,NF.d1),'IFERROR(I7/I6*100,"")');
-  const hs=st(4,0,nfD(d+1));
-  // rule formulas (same logic as the app) for a row whose z-score is in column Zc
-  const R=a.rules||{},on=k=>R[k]&&R[k].on;
-  const conds=r=>{const z=`${Zc}${r}`,c=[];const prev=k=>r-k>=r0;
-   if(on('1-3s'))c.push(['1-3s',`ABS(${z})>3`]);
-   if(on('2-2s')&&prev(1))c.push(['2-2s',`AND(ISNUMBER(${Zc}${r-1}),OR(AND(${z}>2,${Zc}${r-1}>2),AND(${z}<-2,${Zc}${r-1}<-2)))`]);
-   if(on('R-4s')&&n>1)c.push(['R-4s',`AND(ISNUMBER(${Rc}${r}),$E$5<>"",${Rc}${r}/$E$5>4)`]);
-   if(on('4-1s')&&prev(3))c.push(['4-1s',`OR(COUNTIF(${Zc}${r-3}:${z},">1")=4,COUNTIF(${Zc}${r-3}:${z},"<-1")=4)`]);
-   if(on('10x')&&prev(9))c.push(['10x',`OR(COUNTIF(${Zc}${r-9}:${z},">0")=10,COUNTIF(${Zc}${r-9}:${z},"<0")=10)`]);
-   if(on('1-2s'))c.push(['1-2s',on('1-3s')?`AND(ABS(${z})>2,ABS(${z})<=3)`:`ABS(${z})>2`]);
-   return c};
-  const orF=l=>l.length?`OR(${l.join(',')})`:'FALSE';
-  const helpers=(r,o)=>{const blank=x=>`IF($A${r}="","",${x})`;
-   if(L){sw.set(r,cH,o?L.m:null,hs,blank('$E$4'));sw.set(r,cH+1,o?L.m+2*L.s:null,hs,blank('$E$4+2*$E$5'));sw.set(r,cH+2,o?L.m-2*L.s:null,hs,blank('$E$4-2*$E$5'));sw.set(r,cH+3,o?L.m+3*L.s:null,hs,blank('$E$4+3*$E$5'));sw.set(r,cH+4,o?L.m-3*L.s:null,hs,blank('$E$4-3*$E$5'));sw.set(r,cH+12,o?L.m-3*L.s:null,hs,blank('$E$4-3*$E$5'));sw.set(r,cH+13,o?L.s:null,hs,blank('$E$5'))}
-   const rng=`${colL(B0)}${r}:${colL(B0+n-1)}${r}`,i=r-r0,sv=o?sec.vs[i]:null;
-   const sf=sec.key==='MR'?(r>r0?`IF(OR(${M}${r}="",${M}${r-1}=""),"",ABS(${M}${r}-${M}${r-1}))`:'""'):sec.key==='S'?`IF(COUNT(${rng})<2,"",STDEV(${rng}))`:`IF(${Rc}${r}="","",${Rc}${r})`;
-   sw.set(r,cH+5,sv??null,hs,sf);
-   sw.set(r,cH+6,o&&isFinite(sec.bar)?sec.bar:null,hs,blank(`IFERROR(AVERAGE($${SC}$${r0}:$${SC}$${rE}),"")`));
-   sw.set(r,cH+7,o&&isFinite(sec.ucl)?sec.ucl:null,hs,blank(`IFERROR(${sec.f}*AVERAGE($${SC}$${r0}:$${SC}$${rE}),"")`));
-   sw.set(r,cH+8,o&&o.st==='warn'?o.mean:null,hs,`IF(${StC}${r}="Advarsel",${M}${r},NA())`);
-   sw.set(r,cH+9,o&&o.st==='rej'?o.mean:null,hs,`IF(${StC}${r}="Afvist",${M}${r},NA())`);
-   sw.set(r,cH+10,o&&sv!=null&&sv>sec.ucl?sv:null,hs,`IF(AND(ISNUMBER(${SC}${r}),ISNUMBER(${UC}${r})),IF(${SC}${r}>${UC}${r},${SC}${r},NA()),NA())`)};
-  // exported runs (values)
-  O.forEach((o,i)=>{const r=r0+i,s=o.st,fl=rowColor&&(s==='warn'||s==='rej')?fillOf(s):0;
-   sw.set(r,0,o.r.no,st(0,fl));sw.set(r,1,serial(o.r.date),st(0,fl,NF.date));sw.set(r,2,tfrac(o.r.time),st(0,fl,NF.time));sw.set(r,3,o.r.init||'',st(0,fl));
-   for(let j=0;j<n;j++)sw.set(r,B0+j,o.v[j]??null,st(0,fl,nfD(d)));
-   const rng=`${colL(B0)}${r}:${colL(B0+n-1)}${r}`;
-   sw.set(r,cM,o.mean,st(1,fl,nfD(d+1)),n>1?`AVERAGE(${rng})`:undefined);
-   if(n>1)sw.set(r,cR,o.rng,st(0,fl,nfD(d)),`MAX(${rng})-MIN(${rng})`);
-   sw.set(r,cZ,L?o.z:null,st(s==='warn'||s==='rej'?fontOf(s):0,fillOf(s==='ok'?'':s),NF.d2),L?`(${M}${r}-$E$4)/$E$5`:undefined);
-   sw.set(r,cRule,o.hit.join(', '),st(s==='warn'||s==='rej'?fontOf(s):0,fl));
-   sw.set(r,cSt,s==='ok'?'OK':ST[s]||'',st(fontOf(s),s==='ok'?0:fillOf(s)));
-   sw.set(r,cC,o.r.cmt||'',st(0,fl,0,1,true));
-   helpers(r,o);
+ // analyte sheets: one sheet per analyte with its levels side by side (Shewhart layout)
+ const LVF=[F.lv0,F.lv1,F.lv2,F.lv3],LVT=[F.lt0,F.lt1,F.lt2,F.lt3];
+ SH.forEach(S_=>{
+  const name=S_.name,sw=sheetW(X.len),cfs=[],names=[],q=`'${name.replace(/'/g,"''")}'`;let pr=1,anchors='',drels='',nch=0;
+  const P=()=>pr++;
+  const sR=S_.list[0],R=sR.rules||{},on=k=>R[k]&&R[k].on;
+  sw.set(7,0,`${CHARTS[sR.chart]?.[0]} · ${+sR.n||1} bestemmelse(r) pr. kørsel · ${sR.lim==='calc'?'grænser beregnet af de første '+sR.calcN+' kørsler':'fast target'} · Regler: ${RULES.filter(([k])=>on(k)).map(([k])=>k+(R[k].act==='rej'?' afvis':' advarsel')).join(', ')||'ingen'} · Target, SD${(+sR.n||1)>1?' og range-grænse':''} (gule felter) kan rettes${CAP?' · Nye kørsler indtastes på arket Oversigt':''}`,st(4,0,0,0));
+  const hideCols=[];
+  S_.list.forEach(a=>{
+   const ev=EV[a.id],O=ev.out,L=ev.L,d=a.dec??2,sec=secData(a,ev),g=G[a.id];
+   const{n,b,cNo,cD,cT,cI,cB,cM,cZ,cR,cRule,cSt,cC,end,cH,r0,rN,rE}=g,k=g.k+1;
+   const fT=st(3,LVF[g.k%4],0,0),lab=st(1,LVT[g.k%4]),val=st(0,LVT[g.k%4]),yel=st(1,F.yel,nfD(d+1)),num_=st(0,LVT[g.k%4],nfD(d+1)),hd=st(1,LVF[g.k%4]);
+   const T=`$${colL(b+5)}$3`,SD=`$${colL(b+5)}$4`,RL=`$${colL(b+5)}$5`,tb=n>1?b+7:b+6;
+   // title + info block
+   for(let c=b;c<end;c++)sw.set(1,c,c===b?a.name:'',fT);sw.merge(1,b,end-1);
+   sw.set(3,b+1,'Lot',lab);sw.set(3,b+2,a.lot||'',val);sw.set(4,b+1,'Enhed',lab);sw.set(4,b+2,a.unit||'',val);sw.set(5,b+1,'Niveau',lab);sw.set(5,b+2,a.level||'',val);
+   sw.set(3,b+4,'Target (x̄)',lab);sw.set(3,b+5,L?L.m:null,yel);
+   sw.set(4,b+4,'SD',lab);sw.set(4,b+5,L?L.s:null,yel);
+   if(n>1){sw.set(5,b+4,'Range-grænse',lab);sw.set(5,b+5,L?2.77*L.s:null,yel,`IF(${SD}="","",2.77*${SD})`)}
+   sw.set(3,tb,'',lab);sw.set(3,tb+1,'(−SD)',lab);sw.set(3,tb+2,'(+SD)',lab);
+   [[2,4],[3,5]].forEach(([m,r])=>{sw.set(r,tb,'± '+m+' SD',lab);sw.set(r,tb+1,L?L.m-m*L.s:null,num_,`IF(${SD}="","",${T}-${m}*${SD})`);sw.set(r,tb+2,L?L.m+m*L.s:null,num_,`IF(${SD}="","",${T}+${m}*${SD})`)});
+   // table header
+   const hr=9,H=[[cNo,'#'],[cD,'Dato'],[cT,'Tid'],[cI,'Init.']];
+   for(let j=0;j<n;j++)H.push([cB+j,n>1?(j+1)+'. best.':'Værdi']);
+   if(n>1)H.push([cM,'x̄']);
+   for(let j=0;j<n;j++)H.push([cZ+j,n>1?(j+1)+'. best. (SD)':'z-score (SD)']);
+   if(n>1)H.push([cR,'Range (R)']);
+   H.push([cRule,'Regel'],[cSt,'Status'],[cC,'Kommentar']);
+   H.forEach(([c,h])=>sw.set(hr,c,h,hd));
+   // hidden helper columns for the charts and the rules
+   ['x̄','+2 SD','−2 SD','+3 SD','−3 SD',sec.key,sec.sym,'Grænse','Advarsel','Afvist','Over grænse','Række','Bånd bund','Bånd SD','z (x̄)'].forEach((h,i)=>{sw.set(hr,cH+i,h,st(4));hideCols.push(cH+i)});
+   const M=colL(cM),Zm=colL(cH+14),Rc=cR>=0?colL(cR):'',StC=colL(cSt),SC=colL(cH+5),UC=colL(cH+7),IX=colL(cH+11),No=colL(cNo),Ac=`$${No}$${r0}:$${No}$${rE}`;
+   const hs=st(4,0,nfD(d+1)),sNo=st(0,F.grey),sDt=st(0,0,NF.date),sTi=st(0,0,NF.time),sT=st(0),sV=st(0,0,nfD(d)),sM=st(1,F.grey,nfD(d+1)),sZ=st(0,0,NF.d1),sC=st(0,0,0,1,true),sSt=st(1);
+   const conds=r=>{const z=`${Zm}${r}`,c=[];const prev=k=>r-k>=r0;
+    if(on('1-3s'))c.push(['1-3s',`ABS(${z})>3`]);
+    if(on('2-2s')&&prev(1))c.push(['2-2s',`AND(ISNUMBER(${Zm}${r-1}),OR(AND(${z}>2,${Zm}${r-1}>2),AND(${z}<-2,${Zm}${r-1}<-2)))`]);
+    if(on('R-4s')&&n>1)c.push(['R-4s',`AND(ISNUMBER(${Rc}${r}),${SD}<>"",${Rc}${r}/${SD}>4)`]);
+    if(on('4-1s')&&prev(3))c.push(['4-1s',`OR(COUNTIF(${Zm}${r-3}:${z},">1")=4,COUNTIF(${Zm}${r-3}:${z},"<-1")=4)`]);
+    if(on('10x')&&prev(9))c.push(['10x',`OR(COUNTIF(${Zm}${r-9}:${z},">0")=10,COUNTIF(${Zm}${r-9}:${z},"<0")=10)`]);
+    if(on('1-2s'))c.push(['1-2s',on('1-3s')?`AND(ABS(${z})>2,ABS(${z})<=3)`:`ABS(${z})>2`]);
+    return c};
+   const orF=l=>l.length?`OR(${l.join(',')})`:'FALSE';
+   const rngOf=r=>`${colL(cB)}${r}:${colL(cB+n-1)}${r}`;
+   // the parts every row shares: mean, z per determination, range and the helper columns
+   const calc=(r,o)=>{const rng=rngOf(r),blank=x=>`IF($${No}${r}="","",${x})`;
+    if(n>1)sw.set(r,cM,o?o.mean:'',sM,`IF(COUNT(${rng})=0,"",AVERAGE(${rng}))`);
+    for(let j=0;j<n;j++){const v=colL(cB+j)+r,zv=o&&L&&isFinite(o.v[j])?(o.v[j]-L.m)/L.s:'';sw.set(r,cZ+j,zv,sZ,`IFERROR(IF(ISNUMBER(${v}),(${v}-${T})/${SD},""),"")`)}
+    if(n>1)sw.set(r,cR,o?o.rng:'',sV,`IF(COUNT(${rng})<2,"",MAX(${rng})-MIN(${rng}))`);
+    sw.set(r,cH+14,o&&L&&isFinite(o.z)?o.z:'',hs,`IFERROR(IF(ISNUMBER(${M}${r}),(${M}${r}-${T})/${SD},""),"")`);
+    if(L){sw.set(r,cH,o?L.m:null,hs,blank(T));sw.set(r,cH+1,o?L.m+2*L.s:null,hs,blank(`${T}+2*${SD}`));sw.set(r,cH+2,o?L.m-2*L.s:null,hs,blank(`${T}-2*${SD}`));sw.set(r,cH+3,o?L.m+3*L.s:null,hs,blank(`${T}+3*${SD}`));sw.set(r,cH+4,o?L.m-3*L.s:null,hs,blank(`${T}-3*${SD}`));sw.set(r,cH+12,o?L.m-3*L.s:null,hs,blank(`${T}-3*${SD}`));sw.set(r,cH+13,o?L.s:null,hs,blank(SD))}
+    const i=r-r0,sv=o?sec.vs[i]:null,useRL=sec.key==='Range';
+    const sf=sec.key==='MR'?(r>r0?`IF(OR(${M}${r}="",${M}${r-1}=""),"",ABS(${M}${r}-${M}${r-1}))`:'""'):sec.key==='S'?`IF(COUNT(${rngOf(r)})<2,"",STDEV(${rngOf(r)}))`:`IF(${Rc}${r}="","",${Rc}${r})`;
+    const ucl=useRL&&L?2.77*L.s:sec.ucl;
+    sw.set(r,cH+5,sv??null,hs,sf);
+    sw.set(r,cH+6,o&&isFinite(sec.bar)?sec.bar:null,hs,blank(`IFERROR(AVERAGE($${SC}$${r0}:$${SC}$${rE}),"")`));
+    sw.set(r,cH+7,o&&isFinite(ucl)?ucl:null,hs,blank(useRL?`IF(${RL}="","",${RL})`:`IFERROR(${sec.f}*AVERAGE($${SC}$${r0}:$${SC}$${rE}),"")`));
+    sw.set(r,cH+8,o&&o.st==='warn'?o.mean:null,hs,`IF(${StC}${r}="Advarsel",${M}${r},NA())`);
+    sw.set(r,cH+9,o&&o.st==='rej'?o.mean:null,hs,`IF(${StC}${r}="Afvist",${M}${r},NA())`);
+    sw.set(r,cH+10,o&&sv!=null&&sv>ucl?sv:null,hs,`IF(AND(ISNUMBER(${SC}${r}),ISNUMBER(${UC}${r})),IF(${SC}${r}>${UC}${r},${SC}${r},NA()),NA())`)};
+   // exported runs
+   O.forEach((o,i)=>{const r=r0+i,s=o.st;
+    sw.set(r,cNo,o.r.no,sNo);sw.set(r,cD,serial(o.r.date),sDt);sw.set(r,cT,tfrac(o.r.time),sTi);sw.set(r,cI,o.r.init||'',sT);
+    for(let j=0;j<n;j++)sw.set(r,cB+j,o.v[j]??null,sV);
+    calc(r,o);
+    sw.set(r,cRule,o.hit.join(', '),sT);sw.set(r,cSt,s==='ok'?'OK':ST[s]||'',sSt);sw.set(r,cC,o.r.cmt||'',sC);
+   });
+   // new runs typed on Oversigt
+   if(CAP){const lastNo=O.at(-1)?.r.no||0,K=colL(GC[a.id]),kr=`Oversigt!$${K}$${g0}:$${K}$${g1}`;
+    for(let k2=1;k2<=CAP;k2++){const r=rN+k2,ix=`$${IX}${r}`,ifx=x=>`IF(${ix}="","",${x})`,pull=c=>`INDEX(Oversigt!$${colL(c)}:$${colL(c)},${ix})`;
+     sw.set(r,cH+11,'',hs,`IFERROR(_xlfn.AGGREGATE(15,6,ROW(${kr})/(${kr}<>""),${k2}),"")`);
+     sw.set(r,cNo,'',sNo,ifx(`${lastNo}+${k2}`));
+     sw.set(r,cD,'',sDt,ifx(`IF(${pull(0)}="","",${pull(0)})`));
+     sw.set(r,cT,'',sTi,ifx(`IF(${pull(1)}="","",${pull(1)})`));sw.set(r,cI,'',sT,ifx(`${pull(2)}&""`));
+     for(let j=0;j<n;j++)sw.set(r,cB+j,'',sV,ifx(`IF(${pull(GC[a.id]+j)}="","",${pull(GC[a.id]+j)})`));
+     calc(r,null);
+     const c=conds(r),z=`${Zm}${r}`;
+     sw.set(r,cRule,'',sT,c.length?`IF(${z}="","",SUBSTITUTE(TRIM(${c.map(([k,f])=>`IF(${f},"${k} ","")`).join('&')})," ",", "))`:'""');
+     const rej=c.filter(([k])=>R[k].act==='rej').map(x=>x[1]),warn=c.filter(([k])=>R[k].act!=='rej').map(x=>x[1]);
+     sw.set(r,cSt,'',sSt,`IF(${z}="","",IF(${orF(rej)},"Afvist",IF(${orF(warn)},"Advarsel","OK")))`);
+     sw.set(r,cC,'',sC,ifx(`${pull(GC[a.id]+n+2)}&""`));
+    }
+   }
+   // colours: z per determination green / yellow / red, range green / red against the range limit, status and (optionally) the row
+   const zc=colL(cZ)+r0;
+   cfs.push(`<conditionalFormatting sqref="${colL(cZ)}${r0}:${colL(cZ+n-1)}${rE}"><cfRule type="expression" dxfId="6" priority="${P()}"><formula>AND(ISNUMBER(${zc}),ABS(${zc})&gt;3)</formula></cfRule><cfRule type="expression" dxfId="5" priority="${P()}"><formula>AND(ISNUMBER(${zc}),ABS(${zc})&gt;2)</formula></cfRule><cfRule type="expression" dxfId="4" priority="${P()}"><formula>ISNUMBER(${zc})</formula></cfRule></conditionalFormatting>`);
+   if(n>1){const rc=Rc+r0;cfs.push(`<conditionalFormatting sqref="${Rc}${r0}:${Rc}${rE}"><cfRule type="expression" dxfId="6" priority="${P()}"><formula>AND(ISNUMBER(${rc}),ISNUMBER(${RL}),${rc}&gt;${RL})</formula></cfRule><cfRule type="expression" dxfId="4" priority="${P()}"><formula>AND(ISNUMBER(${rc}),ISNUMBER(${RL}))</formula></cfRule></conditionalFormatting>`)}
+   const sc=`$${StC}${r0}`,stRules=`<cfRule type="expression" dxfId="2" priority="${P()}"><formula>${sc}="Afvist"</formula></cfRule><cfRule type="expression" dxfId="1" priority="${P()}"><formula>${sc}="Advarsel"</formula></cfRule>`;
+   cfs.push(`<conditionalFormatting sqref="${rowColor?`${colL(cNo)}${r0}:${colL(n>1?cM:cB)}${rE} `:''}${colL(cRule)}${r0}:${colL(cC)}${rE}">${stRules}</conditionalFormatting>`);
+   // charts: the Shewhart chart with coloured SD bands, and the range / MR / S chart, side by side for each level
+   if(L){
+    const dyn=c=>`OFFSET(${q}!$${colL(c)}$${r0},0,0,MAX(1,COUNT(${q}!${Ac})),1)`,nm=s=>`QC_${k}_${s}`;
+    [['kat',cNo],['m',cM],['x',cH],['p2',cH+1],['m2',cH+2],['p3',cH+3],['m3',cH+4],['s',cH+5],['sb',cH+6],['su',cH+7],['w',cH+8],['r',cH+9],['so',cH+10],['bb',cH+12],['bs',cH+13]].forEach(([s,c])=>names.push([nm(s),dyn(c)]));
+    for(let j=0;j<n;j++)names.push([nm('b'+(j+1)),dyn(cB+j)]);
+    const cats={ref:nm('kat'),v:O.map(o=>o.r.no)};
+    let lo=L.m-4*L.s,hi=L.m+4*L.s;O.forEach(o=>(n>1?o.v:[o.mean]).forEach(v=>{if(isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}}));const kLo=Math.ceil((L.m-lo)/L.s-1e-9),kHi=Math.ceil((hi-L.m)/L.s-1e-9);
+    const bS=O.map(()=>L.s),band=(t,fill,legend)=>({area:true,name:t,ref:nm('bs'),v:bS,fill,legend});
+    const DC=[['2E75B6','circle'],['7030A0','triangle'],['00838F','diamond'],['8D6E63','square']];
+    const pts=n>1?[...Array(n)].map((_,j)=>({name:(j+1)+'. best.',ref:nm('b'+(j+1)),v:O.map(o=>o.v[j]??null),color:DC[j%4][0],noLine:true,sym:DC[j%4][1],size:6})):[];
+    const c1=chartXML(`Shewhart-kort: ${a.name}`,name,cats,[
+     {area:true,name:'bund',ref:nm('bb'),v:O.map(()=>L.m-3*L.s),fill:null,legend:false},
+     band('±2–3 SD','F6C9CD',true),band('±1–2 SD','FCE8A6',true),band('±1 SD','CDEBD3',true),band('+0–1 SD','CDEBD3',false),band('+1–2 SD','FCE8A6',false),band('+2–3 SD','F6C9CD',false),
+     {name:'Target (x̄)',ref:nm('x'),v:O.map(()=>L.m),color:'1E6B34',w:15875},
+     {name:'+2 SD',ref:nm('p2'),v:O.map(()=>L.m+2*L.s),color:'B58500',dash:'dash',w:9525,legend:false},
+     {name:'−2 SD',ref:nm('m2'),v:O.map(()=>L.m-2*L.s),color:'B58500',dash:'dash',w:9525,legend:false},
+     {name:'+3 SD',ref:nm('p3'),v:O.map(()=>L.m+3*L.s),color:'E00000',w:15875,legend:false},
+     {name:'−3 SD',ref:nm('m3'),v:O.map(()=>L.m-3*L.s),color:'E00000',w:15875,legend:false},
+     ...pts,
+     {name:n>1?'x̄':'Værdi',ref:nm('m'),v:O.map(o=>o.mean),color:'1F3864',w:12700,marker:true},
+     {name:'Advarsel',ref:nm('w'),v:O.map(o=>o.st==='warn'?o.mean:null),color:'C69200',noLine:true,sym:'circle',size:10,legend:false},
+     {name:'Afvist',ref:nm('r'),v:O.map(o=>o.st==='rej'?o.mean:null),color:'C4314B',noLine:true,sym:'square',size:10,legend:false}],d>0?'0.'+'0'.repeat(Math.min(d,4)):'0',+(L.m-kLo*L.s).toFixed(8),+(L.m+kHi*L.s).toFixed(8),+L.s.toFixed(8));
+    charts.push(c1);nch++;const top=g.k*24;
+    anchors+=anchor(nch,'rId'+nch,S_.cc,top,S_.cc+12,top+22);drels+=`<Relationship Id="rId${nch}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${charts.length}.xml"/>`;
+    if(a.rchart){const ucl=sec.key==='Range'?2.77*L.s:sec.ucl,ul=sec.key==='Range'?'Range-grænse':'ØKG';
+     const c2=chartXML(sec.lab+' – '+a.name,name,cats,[{area:true,name:'Under '+ul.toLowerCase(),ref:nm('su'),v:O.map(()=>isFinite(ucl)?ucl:null),fill:'E3F2E6'},{name:sec.key,ref:nm('s'),v:sec.vs,color:'5B5B5B',w:19050,marker:true},{name:sec.sym,ref:nm('sb'),v:O.map(()=>isFinite(sec.bar)?sec.bar:null),color:'424242',dash:'dash'},{name:ul,ref:nm('su'),v:O.map(()=>isFinite(ucl)?ucl:null),color:'E00000',w:19050},{name:'Over '+ul.toLowerCase(),ref:nm('so'),v:sec.vs.map(v=>v!=null&&v>ucl?v:null),color:'C4314B',noLine:true,sym:'square',size:9}],d>0?'0.'+'0'.repeat(Math.min(d+1,4)):'0',0,null);
+     charts.push(c2);nch++;
+     anchors+=anchor(nch,'rId'+nch,S_.cc+13,top,S_.cc+22,top+22);drels+=`<Relationship Id="rId${nch}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${charts.length}.xml"/>`}
+   }
   });
-  // new runs typed on Oversigt
-  if(CAP){const lastNo=O.at(-1)?.r.no||0,K=colL(GC[a.id]),kr=`Oversigt!$${K}$${g0}:$${K}$${g1}`,sT=st(0),sD=st(0,0,NF.date),sV=st(0,0,nfD(d)),sM=st(1,0,nfD(d+1)),sZ=st(0,0,NF.d2),sC=st(0,0,0,1,true);
-   for(let k=1;k<=CAP;k++){const r=rN+k,ix=`$${IX}${r}`,ifx=x=>`IF(${ix}="","",${x})`,rng=`${colL(B0)}${r}:${colL(B0+n-1)}${r}`,pull=c=>`INDEX(Oversigt!$${colL(c)}:$${colL(c)},${ix})`;
-    sw.set(r,cH+11,'',hs,`IFERROR(_xlfn.AGGREGATE(15,6,ROW(${kr})/(${kr}<>""),${k}),"")`);
-    sw.set(r,0,'',sT,ifx(`${lastNo}+${k}`));
-    sw.set(r,1,'',sD,ifx(`IF(INDEX(Oversigt!$A:$A,${ix})="","",INDEX(Oversigt!$A:$A,${ix}))`));
-    sw.set(r,2,'',st(0,0,NF.time),ifx(`IF(${pull(1)}="","",${pull(1)})`));sw.set(r,3,'',sT,ifx(`${pull(2)}&""`));
-    for(let j=0;j<n;j++){const cj=colL(GC[a.id]+j),cell=`INDEX(Oversigt!$${cj}:$${cj},${ix})`;sw.set(r,B0+j,'',sV,ifx(`IF(${cell}="","",${cell})`))}
-    sw.set(r,cM,'',sM,n>1?`IF(COUNT(${rng})=0,"",AVERAGE(${rng}))`:`IF(COUNT(${colL(B0)}${r})=0,"",${colL(B0)}${r})`);
-    if(n>1)sw.set(r,cR,'',sV,`IF(COUNT(${rng})<2,"",MAX(${rng})-MIN(${rng}))`);
-    sw.set(r,cZ,'',sZ,`IF(OR(${M}${r}="",$E$5="",$E$5=0),"",(${M}${r}-$E$4)/$E$5)`);
-    const c=conds(r),z=`${Zc}${r}`;
-    sw.set(r,cRule,'',sT,c.length?`IF(${z}="","",SUBSTITUTE(TRIM(${c.map(([k,f])=>`IF(${f},"${k} ","")`).join('&')})," ",", "))`:'""');
-    const rej=c.filter(([k])=>R[k].act==='rej').map(x=>x[1]),warn=c.filter(([k])=>R[k].act!=='rej').map(x=>x[1]);
-    sw.set(r,cSt,'',st(1),`IF(${z}="","",IF(${orF(rej)},"Afvist",IF(${orF(warn)},"Advarsel","OK")))`);
-    sw.set(r,cC,'',sC,ifx(`${pull(GC[a.id]+n+2)}&""`));
-    helpers(r,null);
-   }
-   const rows=`A${rN+1}:${colL(cC)}${rE}`,stc=`${StC}${rN+1}`;
-   if(rowColor)cfs.push(`<conditionalFormatting sqref="${rows}"><cfRule type="expression" dxfId="2" priority="1"><formula>$${stc}="Afvist"</formula></cfRule><cfRule type="expression" dxfId="1" priority="2"><formula>$${stc}="Advarsel"</formula></cfRule></conditionalFormatting>`);
-   else cfs.push(`<conditionalFormatting sqref="${Zc}${rN+1}:${StC}${rE}"><cfRule type="expression" dxfId="2" priority="1"><formula>$${stc}="Afvist"</formula></cfRule><cfRule type="expression" dxfId="1" priority="2"><formula>$${stc}="Advarsel"</formula></cfRule></conditionalFormatting>`);
-  }
-  cfs.push(`<conditionalFormatting sqref="${colL(cH)}${r0}:${colL(cH+13)}${rE}"><cfRule type="containsErrors" dxfId="0" priority="3"><formula>ISERROR(${colL(cH)}${r0})</formula></cfRule></conditionalFormatting>`);
-  const widths=[8,12,7,7,...Array(n).fill(9),10,...(n>1?[9]:[]),9,9,11,40,3,9,9,9,9,9,9,9,9,9,9,9,7,9,9];
+  const widths=[];S_.list.forEach(a=>{const g=G[a.id];widths[g.cNo]=5;widths[g.cD]=11;widths[g.cT]=7;widths[g.cI]=8;for(let j=0;j<g.n;j++){widths[g.cB+j]=10;widths[g.cZ+j]=11}if(g.n>1){widths[g.cM]=10;widths[g.cR]=10}widths[g.cRule]=10;widths[g.cSt]=10;widths[g.cC]=26;widths[g.end]=3});
+  for(let c=0;c<widths.length;c++)if(widths[c]==null)widths[c]=9;
   let drawing='',rels='';
-  if(L){
-   // dynamic ranges: the charts grow as new runs are typed on Oversigt
-   const dyn=c=>`OFFSET(${q}!$${colL(c)}$${r0},0,0,MAX(1,COUNT(${q}!${Ac})),1)`;
-   [['QC_kat',0],['QC_m',cM],['QC_x',cH],['QC_p2',cH+1],['QC_m2',cH+2],['QC_p3',cH+3],['QC_m3',cH+4],['QC_s',cH+5],['QC_sb',cH+6],['QC_su',cH+7],['QC_w',cH+8],['QC_r',cH+9],['QC_so',cH+10],['QC_bb',cH+12],['QC_bs',cH+13]].forEach(([nm,c])=>names.push([nm,dyn(c)]));
-   const cats={ref:'QC_kat',v:O.map(o=>o.r.no)};
-   let lo=L.m-4*L.s,hi=L.m+4*L.s;O.forEach(o=>{if(isFinite(o.mean)){lo=Math.min(lo,o.mean);hi=Math.max(hi,o.mean)}});const kLo=Math.ceil((L.m-lo)/L.s-1e-9),kHi=Math.ceil((hi-L.m)/L.s-1e-9);
-   const bS=O.map(()=>L.s),band=(nm,fill,legend)=>({area:true,name:nm,ref:'QC_bs',v:bS,fill,legend});
-   const c1=chartXML(`${CHARTS[a.chart]?.[0]} – ${a.name}`,name,cats,[
-    {area:true,name:'bund',ref:'QC_bb',v:O.map(()=>L.m-3*L.s),fill:null,legend:false},
-    band('±2–3 SD','F6C9CD',true),band('±1–2 SD','FCE8A6',true),band('±1 SD','CDEBD3',true),band('+0–1 SD','CDEBD3',false),band('+1–2 SD','FCE8A6',false),band('+2–3 SD','F6C9CD',false),
-    {name:n>1?'Middel':'Værdi',ref:'QC_m',v:O.map(o=>o.mean),color:'1F4E79',w:19050,marker:true},
-    {name:'x̄',ref:'QC_x',v:O.map(()=>L.m),color:'1E6B34',w:15875},
-    {name:'+2 SD',ref:'QC_p2',v:O.map(()=>L.m+2*L.s),color:'B58500',dash:'dash',w:9525,legend:false},
-    {name:'−2 SD',ref:'QC_m2',v:O.map(()=>L.m-2*L.s),color:'B58500',dash:'dash',w:9525,legend:false},
-    {name:'+3 SD',ref:'QC_p3',v:O.map(()=>L.m+3*L.s),color:'C4314B',w:9525,legend:false},
-    {name:'−3 SD',ref:'QC_m3',v:O.map(()=>L.m-3*L.s),color:'C4314B',w:9525,legend:false},
-    {name:'Advarsel',ref:'QC_w',v:O.map(o=>o.st==='warn'?o.mean:null),color:'C69200',noLine:true,sym:'circle',size:9},
-    {name:'Afvist',ref:'QC_r',v:O.map(o=>o.st==='rej'?o.mean:null),color:'C4314B',noLine:true,sym:'square',size:9}],d>0?'0.'+'0'.repeat(Math.min(d,4)):'0',+(L.m-kLo*L.s).toFixed(8),+(L.m+kHi*L.s).toFixed(8),+L.s.toFixed(8));
-   charts.push(c1);const k1=charts.length;
-   let anchors=anchor(1,'rId1',cH+15,0,cH+28,22);
-   let drels=`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${k1}.xml"/>`;
-   if(a.rchart){
-    const c2=chartXML(sec.lab+' – '+a.name,name,cats,[{area:true,name:'Under ØKG',ref:'QC_su',v:O.map(()=>isFinite(sec.ucl)?sec.ucl:null),fill:'E3F2E6'},{name:sec.key,ref:'QC_s',v:sec.vs,color:'5B5B5B',w:19050,marker:true},{name:sec.sym,ref:'QC_sb',v:O.map(()=>isFinite(sec.bar)?sec.bar:null),color:'424242',dash:'dash'},{name:'ØKG',ref:'QC_su',v:O.map(()=>isFinite(sec.ucl)?sec.ucl:null),color:'C4314B'},{name:'Over ØKG',ref:'QC_so',v:sec.vs.map(v=>v!=null&&v>sec.ucl?v:null),color:'C4314B',noLine:true,sym:'square',size:9}],d>0?'0.'+'0'.repeat(Math.min(d+1,4)):'0',0,null);
-    charts.push(c2);const k2=charts.length;
-    anchors+=anchor(2,'rId2',cH+15,23,cH+28,39);
-    drels+=`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${k2}.xml"/>`;
-   }
-   drawing=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  if(nch){drawing=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${anchors}</xdr:wsDr>`;
    rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${drels}</Relationships>`;
-  }
-  sheets.push({name,xml:sw.xml(widths,drawing?'<drawing r:id="rId1"/>':'',0,cfs.join('')),drawing,drels:rels,names});
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${drels}</Relationships>`}
+  sheets.push({name,xml:sw.xml(widths,drawing?'<drawing r:id="rId1"/>':'',0,cfs.join(''),hideCols),drawing,drels:rels,names});
  });
  // log
  const lg=sheetW();lg.set(1,0,'QC-log',st(3,0,0,0));
