@@ -292,7 +292,7 @@ let serC=null;const dirty=()=>{serC=null};
 function serAll(){
  if(serC)return serC;const list=[],map={};
  setups().forEach(a0=>{const a=norm(a0);a.comps.forEach(c=>a.levels.forEach(l=>{const x=a.cells?.[cellKey(c,l)]||{},id=sidOf(a,c,l);
-  const s={id,setId:a.id,cid:c.id,lid:l.id,grp:a.grp,name:serName(a,c,l),comp:c.name||a.name,level:l.name,unit:c.unit||'',dec:c.dec??2,lot:x.lot||'',mean:x.mean??null,sd:x.sd??null,codes:x.codes||'',chart:a.chart,n:a.n,lim:a.lim,calcN:a.calcN,zcol:a.zcol,rchart:a.rchart,each:a.each,rules:a.rules,profile:a.profile};
+  const s={id,setId:a.id,cid:c.id,lid:l.id,grp:a.grp,name:serName(a,c,l),comp:c.name||a.name,level:l.name,unit:c.unit||'',dec:c.dec??2,lot:x.lot||'',mean:x.mean??null,sd:x.sd??null,rlim:x.rlim??null,codes:x.codes||'',chart:a.chart,n:a.n,lim:a.lim,calcN:a.calcN,zcol:a.zcol,rchart:a.rchart,each:a.each,rules:a.rules,profile:a.profile};
   list.push(s);map[id]=s}))});
  return serC={list,map};
 }
@@ -524,7 +524,7 @@ function editor(a0){
   </fieldset>
  </div>
  <div class="sec"><b>Lot og kontrolgrænser pr. analyt og niveau</b>
-  <div class="box scroll"><table style="min-width:620px"><thead><tr><th>Analyt</th><th>Niveau</th><th>Kontrol-lot</th><th>Middelværdi</th><th>SD</th><th>Grænser</th></tr></thead><tbody id="lims">${limRows(a)}</tbody></table></div>
+  <div class="box scroll"><table style="min-width:620px"><thead><tr><th>Analyt</th><th>Niveau</th><th>Kontrol-lot</th><th>Middelværdi</th><th>SD</th>${+a.n>1?'<th title="Største tilladte forskel mellem bestemmelserne i samme kørsel">Range-grænse</th>':''}<th>Grænser</th></tr></thead><tbody id="lims">${limRows(a)}</tbody></table></div>
  </div>
  <div class="sec"><b>Ekstra kolonner og kort</b><div class="g3">
   <label class="tog"><input class="sw" type="checkbox" data-f="zcol" ${a.zcol?'checked':''}>z-score-kolonne</label>
@@ -546,7 +546,7 @@ function limRows(a){
   return `<tr><td>${i===0?`<b>${esc(c.name||a.name)}</b>`:''}</td><td>${esc(l.name||'–')}</td>
   <td><input data-xf="lot" data-ci="${k}" value="${esc(x.lot||'')}" aria-label="Lot" style="width:100px"></td>
   <td><input data-xf="mean" data-ci="${k}" inputmode="decimal" value="${esc(fmt(num(x.mean),d+1).replace(/0$/,'')||'')}" ${calc?'disabled':''} aria-label="Middelværdi" style="width:100px"></td>
-  <td><input data-xf="sd" data-ci="${k}" inputmode="decimal" value="${esc(fmt(num(x.sd),d+1).replace(/0$/,'')||'')}" ${calc?'disabled':''} aria-label="SD" style="width:90px"></td>
+  <td><input data-xf="sd" data-ci="${k}" inputmode="decimal" value="${esc(fmt(num(x.sd),d+1).replace(/0$/,'')||'')}" ${calc?'disabled':''} aria-label="SD" style="width:90px"></td>${+a.n>1?`<td><input data-xf="rlim" data-ci="${k}" inputmode="decimal" value="${esc(isFinite(num(x.rlim))?String(num(x.rlim)).replace('.',','):'')}" aria-label="Range-grænse" style="width:90px"></td>`:''}
   <td class="sub" id="lr-${esc(c.id)}-${esc(l.id)}">${s?esc(limShort(s)):''}</td></tr>`}).join('')).join('');
 }
 function limShort(s){const L=limitsOf(s,runsOf(s.id)),d=s.dec??2;
@@ -565,7 +565,7 @@ function setField(t){
  else if(t.dataset.lf){const l=a.levels.find(x=>x.id===t.dataset.li);if(!l)return;l.name=t.value;lims=true}
  else if(t.dataset.xf){const c=a.comps.find(x=>x.id===t.dataset.ci),l=a.levels.find(x=>x.id===t.dataset.li);if(!c||!l)return;
   const k=cellKey(c,l),x=a.cells[k]||(a.cells[k]={}),xf=t.dataset.xf;
-  if(xf==='mean'||xf==='sd'){const v=num(t.value);x[xf]=isFinite(v)?v:null}else x[xf]=t.value;
+  if(xf==='mean'||xf==='sd'||xf==='rlim'){const v=num(t.value);x[xf]=isFinite(v)?v:null}else x[xf]=t.value;
   saveSoon(a);const s=SA(sidOf(a,c,l)),el=$('#lr-'+CSS.escape(c.id)+'-'+CSS.escape(l.id));if(el&&s)el.textContent=limShort(s);
   $('#alist').innerHTML=alist();return}
  else if(f==='name'){a.name=t.value;lims=true}
@@ -1072,7 +1072,7 @@ function buildXlsx(opt={}){
    sw.set(3,b+1,'Lot',lab);sw.set(3,b+2,a.lot||'',val);sw.set(4,b+1,'Enhed',lab);sw.set(4,b+2,a.unit||'',val);sw.set(5,b+1,'Niveau',lab);sw.set(5,b+2,a.level||'',val);
    sw.set(3,b+4,'Target (x̄)',lab);sw.set(3,b+5,L?L.m:null,yel);
    sw.set(4,b+4,'SD',lab);sw.set(4,b+5,L?L.s:null,yel);
-   if(n>1){sw.set(5,b+4,'Range-grænse',lab);sw.set(5,b+5,L?2.77*L.s:null,yel,`IF(${SD}="","",2.77*${SD})`)}
+   const rl=num(a.rlim);if(n>1){sw.set(5,b+4,'Range-grænse',lab);sw.set(5,b+5,isFinite(rl)?rl:null,yel)}
    sw.set(3,tb,'',lab);sw.set(3,tb+1,'(−SD)',lab);sw.set(3,tb+2,'(+SD)',lab);
    [[2,4],[3,5]].forEach(([m,r])=>{sw.set(r,tb,'± '+m+' SD',lab);sw.set(r,tb+1,L?L.m-m*L.s:null,num_,`IF(${SD}="","",${T}-${m}*${SD})`);sw.set(r,tb+2,L?L.m+m*L.s:null,num_,`IF(${SD}="","",${T}+${m}*${SD})`)});
    // table header
@@ -1106,7 +1106,7 @@ function buildXlsx(opt={}){
     if(L){sw.set(r,cH,o?L.m:null,hs,blank(T));sw.set(r,cH+1,o?L.m+2*L.s:null,hs,blank(`${T}+2*${SD}`));sw.set(r,cH+2,o?L.m-2*L.s:null,hs,blank(`${T}-2*${SD}`));sw.set(r,cH+3,o?L.m+3*L.s:null,hs,blank(`${T}+3*${SD}`));sw.set(r,cH+4,o?L.m-3*L.s:null,hs,blank(`${T}-3*${SD}`));sw.set(r,cH+12,o?L.m-3*L.s:null,hs,blank(`${T}-3*${SD}`));sw.set(r,cH+13,o?L.s:null,hs,blank(SD))}
     const i=r-r0,sv=o?sec.vs[i]:null,useRL=sec.key==='Range';
     const sf=sec.key==='MR'?(r>r0?`IF(OR(${M}${r}="",${M}${r-1}=""),"",ABS(${M}${r}-${M}${r-1}))`:'""'):sec.key==='S'?`IF(COUNT(${rngOf(r)})<2,"",STDEV(${rngOf(r)}))`:`IF(${Rc}${r}="","",${Rc}${r})`;
-    const ucl=useRL&&L?2.77*L.s:sec.ucl;
+    const ucl=useRL?(isFinite(rl)?rl:NaN):sec.ucl;
     sw.set(r,cH+5,sv??null,hs,sf);
     sw.set(r,cH+6,o&&isFinite(sec.bar)?sec.bar:null,hs,blank(`IFERROR(AVERAGE($${SC}$${r0}:$${SC}$${rE}),"")`));
     sw.set(r,cH+7,o&&isFinite(ucl)?ucl:null,hs,blank(useRL?`IF(${RL}="","",${RL})`:`IFERROR(${sec.f}*AVERAGE($${SC}$${r0}:$${SC}$${rE}),"")`));
@@ -1166,7 +1166,7 @@ function buildXlsx(opt={}){
      {name:'Afvist',ref:nm('r'),v:O.map(o=>o.st==='rej'?o.mean:null),color:'C4314B',noLine:true,sym:'square',size:10,legend:false}],d>0?'0.'+'0'.repeat(Math.min(d,4)):'0',+(L.m-kLo*L.s).toFixed(8),+(L.m+kHi*L.s).toFixed(8),+L.s.toFixed(8));
     charts.push(c1);nch++;const top=g.k*24;
     anchors+=anchor(nch,'rId'+nch,S_.cc,top,S_.cc+12,top+22);drels+=`<Relationship Id="rId${nch}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${charts.length}.xml"/>`;
-    if(a.rchart){const ucl=sec.key==='Range'?2.77*L.s:sec.ucl,ul=sec.key==='Range'?'Range-grænse':'ØKG';
+    if(a.rchart){const ucl=sec.key==='Range'?(isFinite(rl)?rl:NaN):sec.ucl,ul=sec.key==='Range'?'Range-grænse':'ØKG';
      const c2=chartXML(sec.lab+' – '+a.name,name,cats,[{area:true,name:'Under '+ul.toLowerCase(),ref:nm('su'),v:O.map(()=>isFinite(ucl)?ucl:null),fill:'E3F2E6'},{name:sec.key,ref:nm('s'),v:sec.vs,color:'5B5B5B',w:19050,marker:true},{name:sec.sym,ref:nm('sb'),v:O.map(()=>isFinite(sec.bar)?sec.bar:null),color:'424242',dash:'dash'},{name:ul,ref:nm('su'),v:O.map(()=>isFinite(ucl)?ucl:null),color:'E00000',w:19050},{name:'Over '+ul.toLowerCase(),ref:nm('so'),v:sec.vs.map(v=>v!=null&&v>ucl?v:null),color:'C4314B',noLine:true,sym:'square',size:9}],d>0?'0.'+'0'.repeat(Math.min(d+1,4)):'0',0,null);
      charts.push(c2);nch++;
      anchors+=anchor(nch,'rId'+nch,S_.cc+13,top,S_.cc+22,top+22);drels+=`<Relationship Id="rId${nch}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${charts.length}.xml"/>`}
