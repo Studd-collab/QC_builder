@@ -277,9 +277,15 @@ let imp=null;
 const set_=()=>S.settings.main||{};
 const groups=()=>Object.values(S.groups).sort((a,b)=>(a.order||0)-(b.order||0)||String(a.name).localeCompare(b.name,'da'));
 const gOf=a=>S.groups[a.grp]?a.grp:'';
+// folders can sit inside other folders (parent); '' = top level
+const gPar=g=>g&&g.parent&&g.parent!==g.id&&S.groups[g.parent]?g.parent:'';
+const gKids=pid=>groups().filter(g=>gPar(g)===pid);
+const gTree=(pid='',d=0,seen=new Set())=>gKids(pid).flatMap(g=>seen.has(g.id)?[]:(seen.add(g.id),[[g,d],...gTree(g.id,d+1,seen)]));
+const gPath=id=>{const p=[];let g=S.groups[id],n=0;while(g&&n++<20){p.unshift(g.name);g=S.groups[gPar(g)]}return p.join(' › ')||'Uden mappe'};
+const gSub=id=>{const o=new Set([id]);gTree(id).forEach(([g])=>o.add(g.id));return o};
 const gName=id=>S.groups[id]?.name||'Uden mappe';
 /* A setup (doc in "analytes") holds analytes (comps) × levels; each pair is a "series" with its own lot, limits, chart and runs. */
-const setups=()=>{const o={};groups().forEach((g,i)=>o[g.id]=i);return Object.values(S.analytes).sort((a,b)=>(o[gOf(a)]??1e9)-(o[gOf(b)]??1e9)||(a.order||0)-(b.order||0))};
+const setups=()=>{const o={};gTree().forEach(([g],i)=>o[g.id]=i);return Object.values(S.analytes).sort((a,b)=>(o[gOf(a)]??1e9)-(o[gOf(b)]??1e9)||(a.order||0)-(b.order||0))};
 const inGroup=gid=>setups().filter(a=>gOf(a)===gid);
 function norm(a){
  if(Array.isArray(a.comps)&&a.comps.length&&Array.isArray(a.levels)&&a.levels.length)return a;
@@ -440,19 +446,19 @@ function emptyState(){
   <div class="btns"><button class="btn pri" data-act="gnew">+ Ny mappe</button>${canSeed?'<button class="btn" data-act="seed">Indlæs eksempeldata (5 analytter, 20 kørsler)</button>':''}</div>
  </section>`;
 }
-function aRow(a){
+function aRow(a,depth=0){
  const A=norm(a),ls=serOf(a.id).map(s=>evalA(s).out.at(-1)).filter(Boolean),rank={rej:3,warn:2,ok:1,none:0};
  const l=ls.sort((x,y)=>rank[y.st]-rank[x.st])[0];
  const sub=A.comps.length>1||A.levels.length>1?[A.comps.map(c=>c.name||A.name).join(', '),A.levels.length+(A.levels.length===1?' niveau':' niveauer')].join(' · '):[A.comps[0].unit,A.cells?.[cellKey(A.comps[0],A.levels[0])]?.lot&&'Lot '+A.cells[cellKey(A.comps[0],A.levels[0])].lot].filter(Boolean).join(' · ');
- return `<tr class="pick${a.id===cur.aid?' on':''}" data-act="sel" data-id="${esc(a.id)}" tabindex="0"><td><b>${esc(a.name)}</b><div class="sub">${esc(sub)}</div>${gOf(a)?'':`<button class="btn sm" style="margin-top:6px" data-act="amove" data-id="${esc(a.id)}">${FOLDER}Flyt til mappe</button>`}</td><td>${esc(CHARTS[a.chart]?.[0]||'')}</td><td class="num">${esc(a.n)}</td><td>${l?pill(l.st,l.hit):'<span class="pill">Ingen kørsler</span>'}</td></tr>`}
-function fRow(g,list){
- const id=g?g.id:'',open=!cur.shut[id],nm=g?g.name:'Uden mappe';
- return `<tr class="fold"><td colspan="2"><button class="tw" data-act="gtog" data-id="${esc(id)}" aria-expanded="${open}">${CHEV}${FOLDER}<span>${esc(nm)}</span><span class="sub">(${list.length})</span></button></td><td colspan="2"><div class="fa">${g?`<button class="btn sm" data-act="add" data-g="${esc(id)}">+ Analyt</button><button class="ico" data-act="gren" data-id="${esc(id)}" title="Omdøb mappe" aria-label="Omdøb mappen ${esc(nm)}">${PEN}</button><button class="ico" data-act="gdel" data-id="${esc(id)}" title="Slet mappe" aria-label="Slet mappen ${esc(nm)}">${BIN}</button>`:'<span class="sub">Analytter, der endnu ikke ligger i en mappe</span>'}</div></td></tr>`
- +(open?(list.length?list.map(aRow).join(''):`<tr class="fempty"><td colspan="4">Ingen analytter endnu – tryk på <b>+ Analyt</b>.</td></tr>`):'');
+ return `<tr class="pick${a.id===cur.aid?' on':''}" data-act="sel" data-id="${esc(a.id)}" tabindex="0"><td><div style="margin-left:${depth*22}px"><b>${esc(a.name)}</b><div class="sub">${esc(sub)}</div></div>${gOf(a)?'':`<button class="btn sm" style="margin-top:6px" data-act="amove" data-id="${esc(a.id)}">${FOLDER}Flyt til mappe</button>`}</td><td>${esc(CHARTS[a.chart]?.[0]||'')}</td><td class="num">${esc(a.n)}</td><td>${l?pill(l.st,l.hit):'<span class="pill">Ingen kørsler</span>'}</td></tr>`}
+function fRow(g,depth=0){
+ const id=g?g.id:'',open=!cur.shut[id],nm=g?g.name:'Uden mappe',list=inGroup(id),kids=g?gKids(id):[],tot=g?[...gSub(id)].reduce((t,x)=>t+inGroup(x).length,0):list.length;
+ return `<tr class="fold"><td colspan="2"><button class="tw" data-act="gtog" data-id="${esc(id)}" aria-expanded="${open}" style="margin-left:${depth*22}px">${CHEV}${FOLDER}<span>${esc(nm)}</span><span class="sub">(${tot})</span></button></td><td colspan="2"><div class="fa">${g?`<button class="btn sm" data-act="add" data-g="${esc(id)}">+ Analyt</button><button class="btn sm" data-act="gsub" data-id="${esc(id)}" title="Ny undermappe i ${esc(nm)}">+ Undermappe</button><button class="ico" data-act="gren" data-id="${esc(id)}" title="Omdøb mappe" aria-label="Omdøb mappen ${esc(nm)}">${PEN}</button><button class="ico" data-act="gdel" data-id="${esc(id)}" title="Slet mappe" aria-label="Slet mappen ${esc(nm)}">${BIN}</button>`:'<span class="sub">Analytter, der endnu ikke ligger i en mappe</span>'}</div></td></tr>`
+ +(open?kids.map(k=>fRow(k,depth+1)).join('')+(list.length?list.map(a=>aRow(a,depth+1)).join(''):kids.length?'':`<tr class="fempty"><td colspan="4"><div style="margin-left:${(depth+1)*22}px">Ingen analytter endnu – tryk på <b>+ Analyt</b>.</div></td></tr>`):'');
 }
 function alist(){
  const loose=inGroup('');
- return `<table><thead><tr><th style="width:40%">Navn</th><th>Kort</th><th class="num">Best.</th><th>Seneste</th></tr></thead><tbody>${groups().map(g=>fRow(g,inGroup(g.id))).join('')}${loose.length?fRow(null,loose):''}</tbody></table>`;
+ return `<table><thead><tr><th style="width:40%">Navn</th><th>Kort</th><th class="num">Best.</th><th>Seneste</th></tr></thead><tbody>${gKids('').map(g=>fRow(g,0)).join('')}${loose.length?fRow(null,0):''}</tbody></table>`;
 }
 function vAnalytter(){
  const A=setups(),G=groups();if(!A.length&&!G.length)return emptyState();
@@ -462,28 +468,32 @@ function vAnalytter(){
  <div class="split"><section class="card list"><div class="ch"><h2>Laboratorier og analytter</h2><button class="btn sm" data-act="gnew">+ Ny mappe</button></div><div class="scroll" id="alist">${alist()}</div></section>
  <section class="card ed" id="editor" aria-label="Rediger analyt">${cur.aid?editor(S.analytes[cur.aid]):`<p class="empty">Tryk på <b>+ Analyt</b> ved en mappe for at oprette laboratoriets første QC-analyt.</p>`}</section></div>`;
 }
-function groupDlg(id){
- const g=S.groups[id];
- openDlg(`<div class="dh">${g?'Omdøb mappe':'Ny mappe'}</div>
- <form class="db" id="gform" data-id="${esc(id||'')}"><label class="f">Laboratoriets navn (analysegruppe)<input id="g-name" value="${esc(g?.name||'')}" placeholder="fx Porfyri" autocomplete="off" maxlength="60"></label><p id="g-err" class="hint" style="color:var(--rej)"></p></form>
+function groupDlg(id,parent){
+ const g=S.groups[id],par=g?gPar(g):(parent||''),no=g?gSub(g.id):new Set();
+ const opts=[[''+'','Øverste niveau (laboratorium)']].concat(gTree().filter(([x])=>!no.has(x.id)).map(([x])=>[x.id,'Inde i '+gPath(x.id)]));
+ openDlg(`<div class="dh">${g?'Rediger mappe':par?'Ny undermappe':'Ny mappe'}</div>
+ <form class="db" id="gform" data-id="${esc(id||'')}"><label class="f">${par||g&&gPar(g)?'Mappens navn':'Laboratoriets navn (analysegruppe)'}<input id="g-name" value="${esc(g?.name||'')}" placeholder="${par?'fx Urin':'fx Porfyri'}" autocomplete="off" maxlength="60"></label>
+ <label class="f">Placering<select id="g-par">${opts.map(([v,t])=>`<option value="${esc(v)}"${v===par?' selected':''}>${esc(t)}</option>`).join('')}</select></label><p id="g-err" class="hint" style="color:var(--rej)"></p></form>
  <div class="df"><button class="btn" data-act="close">Annullér</button><button class="btn pri" data-act="gsave">${g?'Gem':'Opret mappe'}</button></div>`);
  setTimeout(()=>{const f=$('#g-name');f&&(f.focus(),f.select())},30);
 }
 function groupSave(){
- const f=$('#gform');if(!f)return;const id=f.dataset.id,name=$('#g-name').value.trim();
+ const f=$('#gform');if(!f)return;const id=f.dataset.id,name=$('#g-name').value.trim(),parent=$('#g-par')?.value||'';
  if(!name){$('#g-err').textContent='Skriv mappens navn.';return}
- if(groups().some(g=>g.id!==id&&g.name.toLowerCase()===name.toLowerCase())){$('#g-err').textContent='Der findes allerede en mappe med det navn.';return}
+ if(gKids(parent).some(g=>g.id!==id&&g.name.toLowerCase()===name.toLowerCase())){$('#g-err').textContent='Der findes allerede en mappe med det navn her.';return}
+ if(id&&parent&&gSub(id).has(parent)){$('#g-err').textContent='En mappe kan ikke ligge i sig selv.';return}
  if(readOnly){closeDlg();return toast('Du har kun læseadgang.')}
- if(id&&S.groups[id])put('groups',{...S.groups[id],name});
- else{const g={id:uid(),name,order:Date.now()};put('groups',g);delete cur.shut[g.id]}
+ if(id&&S.groups[id])put('groups',{...S.groups[id],name,parent});
+ else{const g={id:uid(),name,parent,order:Date.now()};put('groups',g);delete cur.shut[g.id]}
+ if(parent)delete cur.shut[parent];
  closeDlg();render();
 }
 function moveDlg(aid,fresh_){
  const a=S.analytes[aid];if(!a)return;if(readOnly)return toast('Du har kun læseadgang.');
- const G=groups().filter(g=>g.id!==gOf(a)),nw=fresh_||!G.length;
+ const G=gTree().map(([g])=>g).filter(g=>g.id!==gOf(a)),nw=fresh_||!G.length;
  openDlg(`<div class="dh">Flyt ${esc(a.name)} til mappe</div>
  <form class="db" id="mform" data-id="${esc(aid)}"><fieldset><legend>Vælg laboratoriets mappe</legend>
-  ${G.map((g,i)=>`<label class="row"><input type="radio" name="mg" value="${esc(g.id)}"${!nw&&i===0?' checked':''}>${FOLDER}${esc(g.name)}</label>`).join('')}
+  ${G.map((g,i)=>`<label class="row"><input type="radio" name="mg" value="${esc(g.id)}"${!nw&&i===0?' checked':''}>${FOLDER}${esc(gPath(g.id))}</label>`).join('')}
   <label class="row"><input type="radio" name="mg" value="__new"${nw?' checked':''}>Ny mappe:<input id="m-new" placeholder="fx Porfyri" autocomplete="off" maxlength="60" style="flex:1"></label>
  </fieldset><p id="m-err" class="hint" style="color:var(--rej)"></p></form>
  <div class="df"><button class="btn" data-act="close">Annullér</button><button class="btn pri" data-act="msave">Flyt</button></div>`);
@@ -494,9 +504,9 @@ function moveSave(){
  const v=$('#mform input[name=mg]:checked')?.value;let gid=v;
  if(!v){$('#m-err').textContent='Vælg en mappe.';return}
  if(v==='__new'){const name=$('#m-new').value.trim();if(!name){$('#m-err').textContent='Skriv navnet på den nye mappe.';$('#m-new').focus();return}
-  const ex=groups().find(g=>g.name.toLowerCase()===name.toLowerCase());
+  const ex=gKids('').find(g=>g.name.toLowerCase()===name.toLowerCase());
   if(ex)gid=ex.id;else{const g={id:uid(),name,order:Date.now()};put('groups',g);gid=g.id}}
- put('analytes',{...a,grp:gid});delete cur.shut[gid];cur.aid=a.id;closeDlg();toast(`${a.name} er flyttet til ${gName(gid)}.`);render();
+ put('analytes',{...a,grp:gid});delete cur.shut[gid];cur.aid=a.id;closeDlg();toast(`${a.name} er flyttet til ${gPath(gid)}.`);render();
 }
 function migrateGroups(){
  if(migrateGroups.done||!ready()||!COLS.every(c=>fresh[c])||readOnly)return;migrateGroups.done=true;
@@ -511,7 +521,7 @@ function editor(a0){
  const levels=a.levels.map((l,i)=>`<tr><td><input data-lf="name" data-li="${esc(l.id)}" value="${esc(l.name)}" placeholder="Niveau ${i+1}" aria-label="Navn på niveau ${i+1}"></td><td>${a.levels.length>1?`<button class="ico" data-act="ldel" data-id="${esc(l.id)}" title="Fjern niveau" aria-label="Fjern ${esc(l.name||'niveau')}">${BIN}</button>`:''}</td></tr>`).join('');
  return `<div class="row" style="justify-content:space-between"><h2 style="font-size:18px" id="edname">${esc(a.name)}</h2><span class="hint">${a.comps.length} ${a.comps.length===1?'analyt':'analytter'} × ${a.levels.length} ${a.levels.length===1?'niveau':'niveauer'} = <b style="color:var(--ink)">${ss.length} kontrolkort</b></span></div>
  <div class="g4">
-  <label class="f span2">Mappe (laboratorium)<select id="f-grp" data-f="grp">${gOf(a)?'':'<option value="" selected>Uden mappe – vælg en</option>'}${groups().map(g=>`<option value="${esc(g.id)}"${g.id===gOf(a)?' selected':''}>${esc(g.name)}</option>`).join('')}<option value="__new">+ Ny mappe…</option></select></label>
+  <label class="f span2">Mappe (laboratorium)<select id="f-grp" data-f="grp">${gOf(a)?'':'<option value="" selected>Uden mappe – vælg en</option>'}${gTree().map(([g])=>`<option value="${esc(g.id)}"${g.id===gOf(a)?' selected':''}>${esc(gPath(g.id))}</option>`).join('')}<option value="__new">+ Ny mappe…</option></select></label>
   <label class="f span2">Navn (fx ALA/PBG)<input id="f-name" data-f="name" value="${esc(a.name)}"></label>
  </div>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px">
@@ -636,7 +646,7 @@ function rowCells(a){
  const p=c.p,cls=p.st==='rej'?'rej':p.st==='warn'?'warn':'';
  return[fmt(p.mean,d+1),`<span class="zc ${cls}">${fmt(p.z,2)}</span>`,c.partial?`<span class="pill warn">${(inp.vals[a.id]||[]).slice(0,a.n).filter(x=>String(x??'').trim()).length} af ${a.n} udfyldt</span>`:pill(p.st,p.hit),c.partial?'':cls];
 }
-function inputGroups(){const o=groups().filter(g=>inGroup(g.id).length).map(g=>[g.id,g.name]);if(inGroup('').length)o.push(['','Uden mappe']);return o}
+function inputGroups(){const o=gTree().filter(([g])=>inGroup(g.id).length).map(([g])=>[g.id,gPath(g.id)]);if(inGroup('').length)o.push(['','Uden mappe']);return o}
 const inputA=()=>serInGroup(inp.gid);
 function vInput(){
  const opts=inputGroups();
@@ -2188,6 +2198,17 @@ async function saveFile(filename,data){
  catch(e){if(e&&e.code==='declined')return false;toast(e&&e.code==='host_unavailable'?'Denne app kan ikke gemme filer – åbn den i en browser eller på en computer.':'Filen kunne ikke gemmes.');return false}
 }
 const XSEL=LS+'.excel';
+// the export choice as a tree: folders and subfolders, setups with several series, and the series; a box selects everything under it
+function xTree(on){
+ const rows=[],pad=d=>14+d*22,head=(k,label,d,extra='')=>rows.push(`<label class="row" style="padding:8px 12px 8px ${pad(d)}px;background:var(--sel);border-bottom:1px solid var(--line);cursor:pointer;font-weight:600"><input type="checkbox" name="xg" data-k="${esc(k)}">${label}${extra}</label>`);
+ const series=(a,anc,d)=>{const n=runsOf(a.id).length;rows.push(`<label class="row" style="padding:10px 12px 10px ${pad(d)}px;border-bottom:1px solid var(--line2);cursor:pointer"><input type="checkbox" name="xa" data-anc="${esc(anc)}" value="${esc(a.id)}" ${on(a.id)?'checked':''}><span style="flex:1"><b>${esc(a.name)}</b> <span class="sub">${esc(CHARTS[a.chart]?.[0])}${a.unit?' · '+esc(a.unit):''}</span></span><span class="sub">${n} ${n===1?'kørsel':'kørsler'}</span></label>`)};
+ const sets=(gid,anc,d)=>inGroup(gid).forEach(s0=>{const L=serOf(s0.id);if(!L.length)return;
+  if(L.length>1){const k='s'+s0.id;head(k,esc(s0.name),d,` <span class="sub" style="font-weight:400">· ${L.length} analytter/niveauer</span>`);L.forEach(a=>series(a,anc+' '+k,d+1))}else series(L[0],anc,d)});
+ const has=gid=>[...gSub(gid)].some(x=>inGroup(x).some(s0=>serOf(s0.id).length));
+ const walk=(g,d,anc)=>{if(!has(g.id))return;const k='g'+g.id,a2=anc+' '+k;head(k,FOLDER+esc(g.name),d);gKids(g.id).forEach(c=>walk(c,d+1,a2));sets(g.id,a2,d+1)};
+ gKids('').forEach(g=>walk(g,0,''));
+ if(inGroup('').some(s0=>serOf(s0.id).length)){head('g_',FOLDER+'Uden mappe',0);sets('',' g_',1)}
+ return rows.join('')}
 function exportDlg(){
  const A=analytes();if(!A.length){toast('Der er ingen analytter at eksportere endnu.');return}
  let pre=null;try{pre=JSON.parse(localStorage.getItem(XSEL)||'null')}catch{}
@@ -2196,8 +2217,7 @@ function exportDlg(){
  <form class="db" id="xform">
   <fieldset><legend>Hvilke QC-analytter skal med?</legend>
    <div class="row"><button type="button" class="link" data-act="xall">Vælg alle</button><span class="hint">·</span><button type="button" class="link" data-act="xnone">Fravælg alle</button><span class="hint" id="xcount" style="margin-left:auto"></span></div>
-   <div class="box" style="max-height:44vh;overflow:auto">${[...groups().map(g=>[g.id,g.name]),['','Uden mappe']].map(([gid,gn])=>{const L=serInGroup(gid);if(!L.length)return '';
-    return `<label class="row" style="padding:8px 12px;background:var(--sel);border-bottom:1px solid var(--line);cursor:pointer;font-weight:600"><input type="checkbox" name="xg" data-g="${esc(gid)}">${FOLDER}${esc(gn)}</label>`+L.map(a=>{const n=runsOf(a.id).length;return `<label class="row" style="padding:10px 12px 10px 36px;border-bottom:1px solid var(--line2);cursor:pointer"><input type="checkbox" name="xa" data-g="${esc(gid)}" value="${esc(a.id)}" ${on(a.id)?'checked':''}><span style="flex:1"><b>${esc(a.name)}</b> <span class="sub">${esc(CHARTS[a.chart]?.[0])}${a.unit?' · '+esc(a.unit):''}</span></span><span class="sub">${n} ${n===1?'kørsel':'kørsler'}</span></label>`}).join('')}).join('')}</div>
+   <div class="box" style="max-height:44vh;overflow:auto">${xTree(on)}</div>
   </fieldset>
   <fieldset><legend>Ekstra ark</legend>
    <label class="row"><input type="checkbox" id="x-vba" ${pre?.vba===false?'':'checked'}>Knap til indtastning af nye resultater (makro – .xlsm-filen gemmes i en .zip)</label>
@@ -2217,7 +2237,7 @@ function exportDlg(){
  xCount();
 }
 function xCount(){const all=$$('#xform input[name=xa]'),n=all.filter(c=>c.checked).length;const el=$('#xcount');if(el)el.textContent=`${n} af ${all.length} valgt`;
- $$('#xform input[name=xg]').forEach(g=>{const k=all.filter(c=>c.dataset.g===g.dataset.g),m=k.filter(c=>c.checked).length;g.checked=m===k.length;g.indeterminate=m>0&&m<k.length})}
+ $$('#xform input[name=xg]').forEach(g=>{const k=all.filter(c=>c.dataset.anc.split(' ').includes(g.dataset.k)),m=k.filter(c=>c.checked).length;g.checked=m===k.length&&m>0;g.indeterminate=m>0&&m<k.length})}
 async function exportExcel(){
  const ids=$$('#xform input[name=xa]').filter(c=>c.checked).map(c=>c.value);
  if(!ids.length){$('#x-err').textContent='Vælg mindst én analyt.';return}
@@ -2267,7 +2287,9 @@ document.addEventListener('click',e=>{
  if(act==='amove')return moveDlg(id);
  if(act==='msave')return moveSave();
  if(act==='gtog'){if(cur.shut[id])delete cur.shut[id];else cur.shut[id]=true;$('#alist').innerHTML=alist();return}
- if(act==='gdel'){const g=S.groups[id];if(!g)return;const n=inGroup(id).length;
+ if(act==='gsub'){if(readOnly)return toast('Du har kun læseadgang.');return groupDlg(null,id)}
+ if(act==='gdel'){const g=S.groups[id];if(!g)return;const n=inGroup(id).length,k=gKids(id).length;
+  if(k)return confirmDlg('Mappen er ikke tom',`<p>${esc(g.name)} indeholder ${k} ${k===1?'undermappe':'undermapper'}. Flyt eller slet dem først, og slet derefter mappen.</p>`,'OK',()=>{});
   if(n)return confirmDlg('Mappen er ikke tom',`<p>${esc(g.name)} indeholder ${n} ${n===1?'analyt':'analytter'}. Flyt eller slet dem først (feltet <b>Mappe</b> på hver analyt), og slet derefter mappen.</p>`,'OK',()=>{});
   return confirmDlg('Slet mappe?',`<p>Den tomme mappe ${esc(g.name)} slettes.</p>`,'Slet mappe',()=>{del('groups',id);render()},true)}
  if(act==='add'){if(readOnly)return toast('Du har kun læseadgang.');const g=b.dataset.g||'';delete cur.shut[g];const a={...newAnalyte(g),order:Date.now()};put('analytes',a);cur.aid=a.id;go('analytter');render();setTimeout(()=>{const f=$('#f-name');f&&(f.focus(),f.select())},30);return}
@@ -2295,7 +2317,7 @@ dlg.addEventListener('close',()=>{if(!dlg.open)dlg.innerHTML=''});
 dlg.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='gform')groupSave();if(e.target.id==='mform')moveSave()});
 dlg.addEventListener('focusin',e=>{if(e.target.id==='x-last'){const r=$('#xform input[name=xr][value=last]');if(r)r.checked=true}if(e.target.id==='m-new'){const r=$('#mform input[value="__new"]');if(r)r.checked=true}});
 dlg.addEventListener('change',e=>{const t=e.target;
- if(t.name==='xg')$$('#xform input[name=xa]').filter(c=>c.dataset.g===t.dataset.g).forEach(c=>c.checked=t.checked);
+ if(t.name==='xg')$$('#xform input[name=xa]').filter(c=>c.dataset.anc.split(' ').includes(t.dataset.k)).forEach(c=>c.checked=t.checked);
  if(t.name==='xa'||t.name==='xg'){xCount();$('#x-err').textContent=''}});
 const main=$('#main');
 main.addEventListener('input',e=>{
