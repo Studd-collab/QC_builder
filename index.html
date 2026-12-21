@@ -1016,6 +1016,11 @@ Option Explicit
 ' QC Chart Builder: opens the input window for new QC results.
 Public QC_Stille As Boolean
 Public QC_Sidste As String
+' The QC-log window: row of QC_cfg (1-based, without header) and sheet row of the run
+Public QC_LogI As Long
+Public QC_LogRk As Long
+' Runs to write in the QC-log after Gem ("cfg|row")
+Public QC_Koe As Collection
 
 Public Sub QC_Indtastning()
     Dim ws As Worksheet
@@ -1026,8 +1031,47 @@ Public Sub QC_Indtastning()
         MsgBox "Projektmappen mangler opsætningen til indtastning (arket QC_cfg). Lav en ny Excel-fil i QC Chart Builder.", vbExclamation, "QC-indtastning"
         Exit Sub
     End If
+    Set QC_Koe = New Collection
     frmQC.Show
+    Dim p As Variant, a() As String
+    For Each p In QC_Koe
+        a = Split(p, "|")
+        QC_Log CLng(a(0)), CLng(a(1))
+    Next
+    Set QC_Koe = Nothing
 End Sub
+
+' Opens the QC-log window for one run
+Public Sub QC_Log(ByVal i As Long, ByVal rk As Long)
+    QC_LogI = i
+    QC_LogRk = rk
+    frmQC.Show
+    QC_LogI = 0
+    QC_LogRk = 0
+End Sub
+
+' Double-click in the Kommentar column of a run: opens the QC-log window (called from each sheet)
+Public Function QC_LogKlik(ByVal ws As Worksheet, ByVal Target As Range) As Boolean
+    Dim cf As Worksheet, lastR As Long, r As Long, cB As Long, n As Long
+    If Target.Cells.Count <> 1 Then Exit Function
+    On Error Resume Next
+    Set cf = ThisWorkbook.Worksheets("QC_cfg")
+    On Error GoTo 0
+    If cf Is Nothing Then Exit Function
+    lastR = cf.Cells(cf.Rows.Count, 1).End(xlUp).Row
+    For r = 2 To lastR
+        If CStr(cf.Cells(r, 2).Value) = ws.Name And Target.Column = CLng(cf.Cells(r, 14).Value) Then
+            If Target.Row >= CLng(cf.Cells(r, 6).Value) And Target.Row <= CLng(cf.Cells(r, 7).Value) Then
+                cB = CLng(cf.Cells(r, 11).Value)
+                n = CLng(cf.Cells(r, 5).Value)
+                If Application.WorksheetFunction.Count(ws.Range(ws.Cells(Target.Row, cB), ws.Cells(Target.Row, cB + n - 1))) = 0 Then Exit Function
+                QC_LogKlik = True
+                QC_Log r - 1, Target.Row
+                Exit Function
+            End If
+        End If
+    Next
+End Function
 
 Public Function QC_Besked(ByVal txt As String, ByVal knap As VbMsgBoxStyle, ByVal titel As String) As VbMsgBoxResult
     QC_Sidste = txt
@@ -1049,6 +1093,23 @@ Public Function QC_Test(ByVal opsaetning As String, ByVal dato As String, ByVal 
     On Error GoTo 0
     QC_Stille = False
     QC_Test = QC_Sidste
+End Function
+
+' Used to test the QC-log window without showing it
+Public Function QC_TestLog(ByVal i As Long, ByVal rk As Long, ByVal kommentar As String, ByVal handling As String, ByVal afvis As Boolean, ByVal init As String) As String
+    QC_Stille = True
+    QC_Sidste = ""
+    QC_LogI = i
+    QC_LogRk = rk
+    Load frmQC
+    frmQC.TestLog kommentar, handling, afvis, init
+    On Error Resume Next
+    Unload frmQC
+    On Error GoTo 0
+    QC_LogI = 0
+    QC_LogRk = 0
+    QC_Stille = False
+    QC_TestLog = QC_Sidste
 End Function
 `;
 const VBA_CLS=`Attribute VB_Name = "clsQC"
@@ -1095,6 +1156,8 @@ Private RowIx() As Long
 Private nRows As Long
 Private Body As MSForms.Frame
 Private cmbSet As MSForms.ComboBox
+Private cmbA As MSForms.ComboBox
+Private cmbN As MSForms.ComboBox
 Private txtD As MSForms.TextBox
 Private txtT As MSForms.TextBox
 Private txtI As MSForms.TextBox
@@ -1103,6 +1166,15 @@ Private btnAnn As MSForms.CommandButton
 Private Building As Boolean
 Private BorderW As Single
 Private BorderH As Single
+' The QC-log window
+Private Const HANDLINGER As String = "${ACTIONS.join('|')}"
+Private LogI As Long
+Private LogR As Long
+Private txtK As MSForms.TextBox
+Private cmbH As MSForms.ComboBox
+Private optG As MSForms.OptionButton
+Private optA As MSForms.OptionButton
+Private txtLI As MSForms.TextBox
 
 Private Function Ctl(ByVal parent As Object, ByVal progId As String, ByVal nm As String, ByVal l As Single, ByVal t As Single, ByVal w As Single, ByVal h As Single) As Object
     Dim c As Object
@@ -1223,10 +1295,15 @@ Private Sub UserForm_Initialize()
     If lastR < 2 Then Exit Sub
     Cfg = ws.Range(ws.Cells(2, 1), ws.Cells(lastR, NC)).Value
     nCfg = lastR - 1
+    If QC_LogI > 0 Then
+        BuildLog
+        Exit Sub
+    End If
     Me.Caption = "Indtast QC-resultater"
     Lbl Me, "lSet", "QC", 12, 15, 60, 16, True
-    Set cmbSet = Ctl(Me, "Forms.ComboBox.1", "cmbSet", 70, 12, 270, 20)
+    Set cmbSet = Ctl(Me, "Forms.ComboBox.1", "cmbSet", 70, 12, 320, 20)
     cmbSet.Style = fmStyleDropDownList
+    cmbSet.AddItem "Alle"
     seen = "|"
     For i = 1 To nCfg
         If InStr(seen, "|" & CStr(Cfg(i, 1)) & "|") = 0 Then
@@ -1234,16 +1311,22 @@ Private Sub UserForm_Initialize()
             seen = seen & CStr(Cfg(i, 1)) & "|"
         End If
     Next
-    Lbl Me, "lD", "Dato", 12, 43, 50, 16, True
-    Set txtD = Ctl(Me, "Forms.TextBox.1", "txtD", 70, 40, 80, 20)
-    Lbl Me, "lT", "Tid", 162, 43, 26, 16, True
-    Set txtT = Ctl(Me, "Forms.TextBox.1", "txtT", 188, 40, 50, 20)
-    Set b = Ctl(Me, "Forms.CommandButton.1", "btnNu", 242, 39, 40, 22)
+    Lbl Me, "lA", "Analyt", 12, 43, 56, 16, True
+    Set cmbA = Ctl(Me, "Forms.ComboBox.1", "cmbA", 70, 40, 140, 20)
+    cmbA.Style = fmStyleDropDownList
+    Lbl Me, "lN", "Niveau", 220, 43, 44, 16, True
+    Set cmbN = Ctl(Me, "Forms.ComboBox.1", "cmbN", 264, 40, 126, 20)
+    cmbN.Style = fmStyleDropDownList
+    Lbl Me, "lD", "Dato", 12, 71, 50, 16, True
+    Set txtD = Ctl(Me, "Forms.TextBox.1", "txtD", 70, 68, 80, 20)
+    Lbl Me, "lT", "Tid", 162, 71, 26, 16, True
+    Set txtT = Ctl(Me, "Forms.TextBox.1", "txtT", 188, 68, 50, 20)
+    Set b = Ctl(Me, "Forms.CommandButton.1", "btnNu", 242, 67, 40, 22)
     b.Caption = "Nu"
     b.ControlTipText = "Sæt dato og tid til nu"
     Hook HndTop, b, "bt", "nu"
-    Lbl Me, "lI", "Init.", 296, 43, 30, 16, True
-    Set txtI = Ctl(Me, "Forms.TextBox.1", "txtI", 326, 40, 64, 20)
+    Lbl Me, "lI", "Init.", 296, 71, 30, 16, True
+    Set txtI = Ctl(Me, "Forms.TextBox.1", "txtI", 326, 68, 64, 20)
     txtD.Value = Format(Date, "dd-mm-yyyy")
     txtT.Value = Format(Time, "hh:mm")
     Set btnGem = Ctl(Me, "Forms.CommandButton.1", "btnGem", 0, 0, 90, 26)
@@ -1255,10 +1338,46 @@ Private Sub UserForm_Initialize()
     Hook HndTop, btnGem, "bt", "gem"
     Hook HndTop, btnAnn, "bt", "ann"
     Building = True
-    If cmbSet.ListCount > 0 Then cmbSet.ListIndex = 0
+    ' with one QC that QC is chosen; with several the first one is, and "Alle" shows them all
+    If cmbSet.ListCount > 1 Then cmbSet.ListIndex = 1 Else cmbSet.ListIndex = 0
     Building = False
+    FillFilters
     Hook HndTop, cmbSet, "cmb", "set"
+    Hook HndTop, cmbA, "cmb", "ana"
+    Hook HndTop, cmbN, "cmb", "niv"
     BuildBody
+End Sub
+
+' Analyte and level lists for the chosen QC ("Alle" = all)
+Private Sub FillFilters()
+    Dim i As Long, s As String, seenA As String, seenN As String, a As String, n As String
+    Building = True
+    cmbA.Clear
+    cmbN.Clear
+    cmbA.AddItem "Alle"
+    cmbN.AddItem "Alle"
+    seenA = "|"
+    seenN = "|"
+    s = CStr(cmbSet.Value)
+    For i = 1 To nCfg
+        If s = "Alle" Or CStr(Cfg(i, 1)) = s Then
+            a = CStr(Cfg(i, 3))
+            n = CStr(Cfg(i, 4))
+            If InStr(seenA, "|" & a & "|") = 0 Then
+                cmbA.AddItem a
+                seenA = seenA & a & "|"
+            End If
+            If Len(n) > 0 And InStr(seenN, "|" & n & "|") = 0 Then
+                cmbN.AddItem n
+                seenN = seenN & n & "|"
+            End If
+        End If
+    Next
+    cmbA.ListIndex = 0
+    cmbN.ListIndex = 0
+    cmbA.Enabled = cmbA.ListCount > 2
+    cmbN.Enabled = cmbN.ListCount > 2
+    Building = False
 End Sub
 
 Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
@@ -1268,18 +1387,20 @@ End Sub
 
 Private Sub BuildBody()
     Dim i As Long, j As Long, k As Long, n As Long, maxN As Long, y As Single, x0 As Single, xC As Single, w As Single, h As Single
-    Dim s As String, c As Object, lb As MSForms.Label
+    Dim s As String, c As Object, lb As MSForms.Label, fa As String, fn As String
     If Not Body Is Nothing Then
         Me.Controls.Remove "Body"
         Set Body = Nothing
     End If
     Set HndBody = New Collection
     s = CStr(cmbSet.Value)
+    fa = CStr(cmbA.Value)
+    fn = CStr(cmbN.Value)
     nRows = 0
     maxN = 1
     ReDim RowIx(1 To nCfg)
     For i = 1 To nCfg
-        If CStr(Cfg(i, 1)) = s Then
+        If (s = "Alle" Or CStr(Cfg(i, 1)) = s) And (fa = "Alle" Or CStr(Cfg(i, 3)) = fa) And (fn = "Alle" Or CStr(Cfg(i, 4)) = fn) Then
             nRows = nRows + 1
             RowIx(nRows) = i
             If CLng(Cfg(i, 5)) > maxN Then maxN = CLng(Cfg(i, 5))
@@ -1320,11 +1441,15 @@ Private Sub BuildBody()
         Ctl Body, "Forms.TextBox.1", "c" & k, xC, y, 180, 20
         y = y + 44
     Next
+    If nRows = 0 Then
+        Lbl Body, "ingen", "Ingen QC passer til valget af analyt og niveau.", 8, y, 360, 16
+        y = y + 22
+    End If
     w = xC + 190
     If w < 400 Then w = 400
     h = y + 18
     Body.Left = 8
-    Body.Top = 70
+    Body.Top = 98
     If h > 400 Then
         Body.Height = 400
         Body.Width = w + 14
@@ -1347,12 +1472,14 @@ Public Sub QC_Event(ByVal kind As String, ByVal key As String)
     If Building Then Exit Sub
     Select Case kind
         Case "cmb"
+            If key = "set" Then FillFilters
             BuildBody
         Case "tb"
             ShowZ key
         Case "bt"
             Select Case key
                 Case "gem": SaveRun
+                Case "lgem": SaveLog
                 Case "ann": Unload Me
                 Case "nu"
                     txtD.Value = Format(Date, "dd-mm-yyyy")
@@ -1513,18 +1640,221 @@ Private Sub SaveRun()
         End If
     Next
     s = "Resultaterne er gemt." & vbCrLf & msg
-    If worst = 2 Then s = s & vbCrLf & vbCrLf & "Kørslen er afvist. Skriv kommentar og korrigerende handling i arket."
     If worst > 0 Then
-        QC_Besked s, vbExclamation, "QC-indtastning"
+        If worst = 2 Then s = s & vbCrLf & vbCrLf & "Kørslen er afvist."
+        s = s & vbCrLf & vbCrLf & "Vil du skrive kommentar, korrigerende handling og beslutning i QC-loggen nu?"
+        If QC_Besked(s, vbYesNo + vbExclamation, "QC-indtastning") = vbYes And Not QC_Koe Is Nothing Then
+            For k = 1 To nRows
+                If filled(k) Then
+                    i = RowIx(k)
+                    st = WsOf(i).Cells(rr(k), CLng(Cfg(i, 13))).Text
+                    If st = "Afvist" Or st = "Advarsel" Then QC_Koe.Add i & "|" & rr(k)
+                End If
+            Next
+        End If
     Else
         QC_Besked s, vbInformation, "QC-indtastning"
     End If
     Unload Me
 End Sub
 
+' Mean of the run's determinations
+Private Function RunMean(ByVal i As Long, ByVal r As Long, ByRef m As Double) As Boolean
+    Dim j As Long, v As Variant, sum As Double, cnt As Long, ws As Worksheet
+    Set ws = WsOf(i)
+    For j = 1 To CLng(Cfg(i, 5))
+        v = ws.Cells(r, CLng(Cfg(i, 11)) + j - 1).Value
+        If Not IsEmpty(v) And IsNumeric(v) Then
+            sum = sum + CDbl(v)
+            cnt = cnt + 1
+        End If
+    Next
+    If cnt > 0 Then
+        m = sum / cnt
+        RunMean = True
+    End If
+End Function
+
+Private Function Fmt1(ByVal i As Long) As String
+    Dim d As Long
+    d = Val(CStr(Cfg(i, 17))) + 1
+    Fmt1 = "0." & String(d, "0")
+End Function
+
+Private Sub BuildLog()
+    Dim ws As Worksheet, i As Long, r As Long, m As Double, t As Double, sd As Double, txt As String, st As String, rl As String, lb As MSForms.Label, p As Variant
+    LogI = QC_LogI
+    LogR = QC_LogRk
+    i = LogI
+    r = LogR
+    Set ws = WsOf(i)
+    st = ws.Cells(r, CLng(Cfg(i, 13))).Text
+    rl = ws.Cells(r, CLng(Cfg(i, 12))).Text
+    Me.Caption = "QC-log"
+    Lbl Me, "l1", Navn(i), 12, 10, 420, 18, True
+    txt = "Kørsel " & ws.Cells(r, CLng(Cfg(i, 8)) - 1).Text & " · " & ws.Cells(r, CLng(Cfg(i, 8))).Text
+    If RunMean(i, r, m) Then
+        txt = txt & " · middel " & Format(m, Fmt1(i))
+        If Limits(i, t, sd) Then txt = txt & " · z " & Format(Round((m - t) / sd, 9), "0.00")
+    End If
+    Lbl Me, "l2", txt, 12, 30, 420, 16
+    If Len(st) = 0 Then st = "–"
+    If Len(rl) > 0 Then st = st & " (" & rl & ")"
+    Set lb = Lbl(Me, "l3", "Status: " & st, 12, 48, 420, 16, True)
+    If Left$(st, 6) = "Afvist" Then
+        lb.ForeColor = RGB(192, 0, 0)
+    ElseIf Left$(st, 8) = "Advarsel" Then
+        lb.ForeColor = RGB(156, 101, 0)
+    End If
+    Lbl Me, "lK", "Kommentar", 12, 74, 200, 16, True
+    Set txtK = Ctl(Me, "Forms.TextBox.1", "txtK", 12, 92, 420, 60)
+    txtK.MultiLine = True
+    txtK.WordWrap = True
+    txtK.EnterKeyBehavior = True
+    txtK.Value = ws.Cells(r, CLng(Cfg(i, 14))).Text
+    Lbl Me, "lH", "Korrigerende handling", 12, 160, 200, 16, True
+    Set cmbH = Ctl(Me, "Forms.ComboBox.1", "cmbH", 12, 178, 420, 20)
+    cmbH.Style = fmStyleDropDownCombo
+    For Each p In Split(HANDLINGER, "|")
+        cmbH.AddItem p
+    Next
+    Lbl Me, "lB", "Beslutning", 12, 208, 200, 16, True
+    Set optG = Ctl(Me, "Forms.OptionButton.1", "optG", 12, 226, 420, 18)
+    optG.Caption = "Godkend kørslen – patientresultater frigives"
+    Set optA = Ctl(Me, "Forms.OptionButton.1", "optA", 12, 246, 420, 18)
+    optA.Caption = "Afvis kørslen – patientresultater tilbageholdes"
+    If Left$(st, 6) = "Afvist" Then optA.Value = True Else optG.Value = True
+    Lbl Me, "lLI", "Initialer", 12, 279, 60, 16, True
+    Set txtLI = Ctl(Me, "Forms.TextBox.1", "txtLI", 80, 276, 70, 20)
+    Set btnGem = Ctl(Me, "Forms.CommandButton.1", "btnGem", 236, 310, 110, 26)
+    btnGem.Caption = "Gem i QC-log"
+    btnGem.Font.Bold = True
+    Set btnAnn = Ctl(Me, "Forms.CommandButton.1", "btnAnn", 352, 310, 80, 26)
+    btnAnn.Caption = "Annullér"
+    btnAnn.Cancel = True
+    Hook HndTop, btnGem, "bt", "lgem"
+    Hook HndTop, btnAnn, "bt", "ann"
+    Me.Width = 444 + BorderW
+    Me.Height = 346 + BorderH
+End Sub
+
+' The QC-log sheet; made when the workbook has none
+Private Function LogArk() As Worksheet
+    Dim lg As Worksheet, w As Variant, h As Variant, c As Long, last As Worksheet, x As Worksheet
+    On Error Resume Next
+    Set lg = ThisWorkbook.Worksheets("QC-log")
+    On Error GoTo 0
+    If lg Is Nothing Then
+        For Each x In ThisWorkbook.Worksheets
+            If x.Visible = xlSheetVisible Then Set last = x
+        Next
+        Set lg = ThisWorkbook.Worksheets.Add(After:=last)
+        lg.Name = "QC-log"
+        lg.Cells(1, 1).Value = "QC-log"
+        lg.Cells(1, 1).Font.Bold = True
+        lg.Cells(1, 1).Font.Size = 14
+        h = Split("Registreret|Tid|Analyt|Kørsel|Kørselsdato|Regel|Status|Værdi|z-score|Kommentar|Korrigerende handling|Beslutning|Initialer", "|")
+        w = Split("12|7|20|8|12|10|11|10|9|44|30|11|9", "|")
+        For c = 0 To 12
+            lg.Cells(3, c + 1).Value = h(c)
+            lg.Columns(c + 1).ColumnWidth = Val(w(c))
+        Next
+        With lg.Range(lg.Cells(3, 1), lg.Cells(3, 13))
+            .Font.Bold = True
+            .Font.Color = RGB(255, 255, 255)
+            .Interior.Color = RGB(31, 78, 121)
+        End With
+    End If
+    Set LogArk = lg
+End Function
+
+Private Sub SaveLog()
+    Dim lg As Worksheet, ws As Worksheet, i As Long, r As Long, m As Double, t As Double, sd As Double, st As String, c As Variant
+    If Len(Trim$(txtK.Value)) = 0 Then
+        Fejl "Skriv en kommentar.", txtK
+        Exit Sub
+    End If
+    If Len(Trim$(cmbH.Value)) = 0 Then
+        Fejl "Vælg eller skriv den korrigerende handling.", cmbH
+        Exit Sub
+    End If
+    If Len(Trim$(txtLI.Value)) = 0 Then
+        Fejl "Skriv dine initialer.", txtLI
+        Exit Sub
+    End If
+    i = LogI
+    Set ws = WsOf(i)
+    ws.Cells(LogR, CLng(Cfg(i, 14))).Value = Trim$(txtK.Value)
+    st = ws.Cells(LogR, CLng(Cfg(i, 13))).Text
+    Set lg = LogArk()
+    r = lg.Cells(lg.Rows.Count, 1).End(xlUp).Row + 1
+    If r < 4 Then r = 4
+    If r > 4 Then lg.Range(lg.Cells(r - 1, 1), lg.Cells(r - 1, 13)).Copy lg.Cells(r, 1)
+    lg.Cells(r, 1).Value = Date
+    lg.Cells(r, 1).NumberFormat = "dd-mm-yyyy"
+    lg.Cells(r, 2).NumberFormat = "@"
+    lg.Cells(r, 2).Value = Format(Time, "hh:mm")
+    lg.Cells(r, 3).Value = Navn(i)
+    lg.Cells(r, 4).Value = ws.Cells(LogR, CLng(Cfg(i, 8)) - 1).Value
+    lg.Cells(r, 5).Value = ws.Cells(LogR, CLng(Cfg(i, 8))).Value
+    lg.Cells(r, 5).NumberFormat = "dd-mm-yyyy"
+    lg.Cells(r, 6).Value = ws.Cells(LogR, CLng(Cfg(i, 12))).Text
+    lg.Cells(r, 7).Value = st
+    lg.Cells(r, 8).NumberFormat = "@"
+    lg.Cells(r, 9).NumberFormat = "@"
+    lg.Cells(r, 8).Value = ""
+    lg.Cells(r, 9).Value = ""
+    If RunMean(i, LogR, m) Then
+        lg.Cells(r, 8).Value = Format(m, Fmt1(i))
+        If Limits(i, t, sd) Then lg.Cells(r, 9).Value = Format(Round((m - t) / sd, 9), "0.00")
+    End If
+    lg.Cells(r, 10).Value = Trim$(txtK.Value)
+    lg.Cells(r, 11).Value = Trim$(cmbH.Value)
+    If optA.Value Then lg.Cells(r, 12).Value = "Afvist" Else lg.Cells(r, 12).Value = "Godkendt"
+    lg.Cells(r, 13).Value = UCase$(Trim$(txtLI.Value))
+    With lg.Range(lg.Cells(r, 1), lg.Cells(r, 13))
+        .Interior.Pattern = xlNone
+        .Font.Color = RGB(0, 0, 0)
+        .Font.Bold = False
+        .VerticalAlignment = xlTop
+    End With
+    lg.Range(lg.Cells(r, 10), lg.Cells(r, 11)).WrapText = True
+    With lg.Cells(r, 7)
+        If st = "Afvist" Then
+            .Interior.Color = RGB(255, 199, 206)
+            .Font.Color = RGB(156, 0, 6)
+            .Font.Bold = True
+        ElseIf st = "Advarsel" Then
+            .Interior.Color = RGB(255, 235, 156)
+            .Font.Color = RGB(156, 101, 0)
+            .Font.Bold = True
+        End If
+    End With
+    lg.Rows(r).AutoFit
+    Application.Calculate
+    QC_Besked "Gemt i QC-loggen: " & Navn(i) & ", kørsel " & lg.Cells(r, 4).Text & ".", vbInformation, "QC-log"
+    Unload Me
+End Sub
+
+Public Sub TestLog(ByVal kommentar As String, ByVal handling As String, ByVal afvis As Boolean, ByVal init As String)
+    txtK.Value = kommentar
+    cmbH.Value = handling
+    optA.Value = afvis
+    optG.Value = Not afvis
+    txtLI.Value = init
+    SaveLog
+End Sub
+
 Public Sub TestFyld(ByVal opsaetning As String, ByVal dato As String, ByVal tid As String, ByVal init As String, ByVal vaerdier As String)
-    Dim p As Variant, kv() As String
-    If CStr(cmbSet.Value) <> opsaetning Then cmbSet.Value = opsaetning
+    Dim p As Variant, kv() As String, f() As String
+    f = Split(opsaetning, "|")
+    If CStr(cmbSet.Value) <> f(0) Then cmbSet.Value = f(0)
+    If UBound(f) >= 1 Then
+        If Len(f(1)) > 0 Then cmbA.Value = f(1)
+    End If
+    If UBound(f) >= 2 Then
+        If Len(f(2)) > 0 Then cmbN.Value = f(2)
+    End If
     txtD.Value = dato
     txtT.Value = tid
     txtI.Value = init
@@ -1598,7 +1928,8 @@ function vbaProject(sheetCodes){
  const CR=s=>s.replace(/\r?\n/g,'\r\n');
  const doc=(nm,base)=>`Attribute VB_Name = "${nm}"\nAttribute VB_Base = "0{${base}}"\nAttribute VB_GlobalNameSpace = False\nAttribute VB_Creatable = False\nAttribute VB_PredeclaredId = True\nAttribute VB_Exposed = True\nAttribute VB_TemplateDerived = False\nAttribute VB_Customizable = True\n`;
  const frmHead=`Attribute VB_Name = "frmQC"\nAttribute VB_Base = "0${vbaGuid()}${vbaGuid()}"\nAttribute VB_GlobalNameSpace = False\nAttribute VB_Creatable = False\nAttribute VB_PredeclaredId = True\nAttribute VB_Exposed = False\nAttribute VB_TemplateDerived = False\nAttribute VB_Customizable = False\n`;
- const mods=[{name:'ThisWorkbook',doc:1,src:doc('ThisWorkbook','00020819-0000-0000-C000-000000000046')},...sheetCodes.map(c=>({name:c,doc:1,src:doc(c,'00020820-0000-0000-C000-000000000046')})),
+ const dbl=`Option Explicit\n\n' Double-click in the Kommentar column of a run opens the QC-log window\nPrivate Sub Worksheet_BeforeDoubleClick(ByVal Target As Range, Cancel As Boolean)\n    If QC_LogKlik(Me, Target) Then Cancel = True\nEnd Sub\n`;
+ const mods=[{name:'ThisWorkbook',doc:1,src:doc('ThisWorkbook','00020819-0000-0000-C000-000000000046')},...sheetCodes.map(c=>({name:c,doc:1,src:doc(c,'00020820-0000-0000-C000-000000000046')+dbl})),
   {name:'QCModul',std:1,src:VBA_MOD},{name:'clsQC',src:VBA_CLS},{name:'frmQC',form:1,src:frmHead+VBA_FRM}];
  const rec=(id,d)=>bcat([le(id,2),le(d.length,4),d]),rS=(id,s)=>rec(id,cp1252(s)),rU=(id,s)=>rec(id,u16(s)),E=new Uint8Array(0);
  const ref=(nm,lib)=>{const l=cp1252(lib);return bcat([rS(0x16,nm),rU(0x3E,nm),rec(0x0D,bcat([le(l.length,4),l,le(0,4),le(0,2)]))])};
@@ -1653,7 +1984,7 @@ function buildXlsx(opt={}){
   const vals_=[a.name,a.unit,a.lot,CHARTS[a.chart]?.[0],+a.n,L?L.m:null,L?L.s:null,ev.out.length,l?serial(l.r.date):null,l?l.mean:null,l?l.z:null,l?l.hit.join(', '):'',l?ST[l.st]:'Ingen kørsler',ev.out.filter(x=>x.st==='warn').length,ev.out.filter(x=>x.st==='rej').length,ev.out.filter(x=>x.hit.length&&!x.r.logged).length];
   const rg=c=>`${q}!$${colL(c)}$${g.r0}:$${colL(c)}$${g.rE}`,last=c=>`LOOKUP(2,1/(${rg(g.cNo)}<>""),${rg(c)})`;
   const fx=[,,,,,,,`COUNT(${rg(g.cNo)})`,`IFERROR(${last(g.cD)},"")`,`IFERROR(${last(g.cM)},"")`,`IFERROR(${last(g.cZM)},"")`,`IFERROR(${last(g.cRule)}&"","")`,
-   `IF(H${r}=0,"Ingen kørsler",IFERROR(IF(${last(g.cSt)}&""="OK","I kontrol",IF(${last(g.cSt)}&""="","Ingen grænser",${last(g.cSt)}&"")),""))`,`COUNTIF(${rg(g.cSt)},"Advarsel")`,`COUNTIF(${rg(g.cSt)},"Afvist")`];
+   `IF(H${r}=0,"Ingen kørsler",IFERROR(IF(${last(g.cSt)}&""="OK","I kontrol",IF(${last(g.cSt)}&""="","Ingen grænser",${last(g.cSt)}&"")),""))`,`COUNTIF(${rg(g.cSt)},"Advarsel")`,`COUNTIF(${rg(g.cSt)},"Afvist")`,`COUNTIFS(${rg(g.cSt)},"Advarsel",${rg(g.cC)},"")+COUNTIFS(${rg(g.cSt)},"Afvist",${rg(g.cC)},"")`];
   vals_.forEach((v,c)=>ov.set(r,c,v,st(c===0||c===12?1:0,0,c===8?NF.date:c===5||c===6||c===9?nfD(d+1):c===10?2:0),fx[c]));
  });
  if(A.length){const end=4+A.length,cols=rowColor?`A5:P${end}`:`M5:M${end}`;
