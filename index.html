@@ -1612,7 +1612,8 @@ function buildXlsx(opt={}){
  if(A.length){const end=4+A.length,cols=rowColor?`A5:P${end}`:`M5:M${end}`;
   ovCF.push(`<conditionalFormatting sqref="${cols}"><cfRule type="expression" dxfId="2" priority="1"><formula>$M5="Afvist"</formula></cfRule><cfRule type="expression" dxfId="1" priority="2"><formula>$M5="Advarsel"</formula></cfRule><cfRule type="expression" dxfId="3" priority="3"><formula>$M5="I kontrol"</formula></cfRule></conditionalFormatting>`)}
  const ovW=[12,8,8,9,9,9,9,9,9,9,9,9,9,9,9,9];
- if(withOv)sheets.push({name:'Oversigt',xml:ov.xml(ovW,'',0,ovCF.join(''))});
+ // the input button sits right of the title (E1:H2)
+ if(withOv)sheets.push({name:'Oversigt',xml:ov.xml(ovW,withVba?'<drawing r:id="rId1"/>':'',0,ovCF.join('')),drawing:withVba?wsDr(btn(1000,4,0,8,2)):'',drels:relsX('')});
  // analyte sheets: one sheet per analyte with its levels side by side (Shewhart layout)
  const LVF=[F.lv0,F.lv1,F.lv2,F.lv3],LVT=[F.lt0,F.lt1,F.lt2,F.lt3];
  SH.forEach(S_=>{
