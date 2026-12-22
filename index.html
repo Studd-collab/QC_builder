@@ -1421,7 +1421,7 @@ Private Sub BuildBody()
     Body.Font.Name = "Segoe UI"
     Body.Font.Size = 9
     x0 = 196
-    xC = x0 + maxN * 66 + 8
+    xC = x0 + maxN * 66
     y = 6
     Lbl Body, "hA", "Analyt og niveau", 8, y, 180, 16, True
     For j = 1 To maxN
@@ -1431,7 +1431,6 @@ Private Sub BuildBody()
             Lbl Body, "hB" & j, "Værdi", x0 + (j - 1) * 66, y, 62, 16, True
         End If
     Next
-    Lbl Body, "hK", "Kommentar", xC, y, 180, 16, True
     y = y + 22
     For k = 1 To nRows
         i = RowIx(k)
@@ -1448,14 +1447,13 @@ Private Sub BuildBody()
             lb.Font.Size = 8
             lb.TextAlign = fmTextAlignCenter
         Next
-        Ctl Body, "Forms.TextBox.1", "c" & k, xC, y, 180, 20
         y = y + 44
     Next
     If nRows = 0 Then
         Lbl Body, "ingen", "Ingen QC passer til valget af analyt og niveau.", 8, y, 360, 16
         y = y + 22
     End If
-    w = xC + 190
+    w = xC + 10
     If w < 400 Then w = 400
     h = y + 18
     Body.Left = 8
@@ -1628,8 +1626,7 @@ Private Sub SaveRun()
                 ParseNum Body.Controls("v" & k & "_" & j).Value, v
                 ws.Cells(r, CLng(Cfg(i, 11)) + j - 1).Value = v
             Next
-            s = Trim$(Body.Controls("c" & k).Value)
-            If Len(s) > 0 Then ws.Cells(r, CLng(Cfg(i, 14))).Value = s
+
         End If
     Next
     Application.Calculate
