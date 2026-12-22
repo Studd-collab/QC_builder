@@ -1,0 +1,9 @@
+[
+ {"fra": "'Gemt i Claude'", "til": "'Gemt på denne pc'"},
+ {"fra": "'.xlsm (i .zip)'", "til": "'.xlsm'"},
+ {"fra": "Data gemmes i Claude og deles med dem, du deler appen med. Personer med læseadgang kan se, men ikke ændre data.", "til": "Data gemmes i en fil på denne pc. Se placeringen under Datafil nederst på siden."},
+ {"fra": "(makro – .xlsm-filen gemmes i en .zip)", "til": "(makro – filen gemmes som .xlsm)"},
+ {"fra": "'Excel-filen er gemt i en zip-fil. Pak den ud og åbn '+base+'.xlsm.'", "til": "'Excel-projektmappen er gemt.'"},
+ {"fra": "slettes for alle, der bruger appen. Det kan ikke fortrydes.", "til": "slettes fra programmet på denne pc. Det kan ikke fortrydes i programmet."},
+ {"fra": "overvåges automatisk fra browseren", "til": "overvåges automatisk"}
+]

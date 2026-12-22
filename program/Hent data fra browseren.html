@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="da"><head><meta charset="utf-8"><title>Hent QC-data fra browseren</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.5 "Segoe UI",sans-serif;max-width:640px;margin:48px auto;padding:0 20px}button{font:inherit;padding:10px 18px}</style></head>
+<body><h1>Hent QC-data fra browseren</h1>
+<p>Bruges kun, hvis du har åbnet <b>index.html</b> direkte i en browser og indtastet data der. Åbn denne side i den samme browser på den samme pc.</p>
+<p id="t"></p><button id="b" hidden>Gem data som fil</button>
+<script>
+{let d=null;try{d=JSON.parse(localStorage.getItem('qc-chart-builder.v1'))}catch{}
+const n=c=>Object.keys(d?.[c]||{}).length,t=document.getElementById('t'),b=document.getElementById('b');
+if(!d||!(n('groups')+n('analytes')+n('runs')+n('log')))t.textContent='Der er ingen QC-data fra index.html i denne browser.';
+else{t.textContent=`Fundet: ${n('groups')} mapper, ${n('analytes')} opsætninger, ${n('runs')} kørsler og ${n('log')} logposter. Gem filen, og indlæs den i programmet under Indstillinger › Datafil › Indlæs data fra fil.`;b.hidden=false;
+b.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'qc-chart-builder',version:1,...d})],{type:'application/json'}));a.download='qc-data-fra-browser.json';a.click()}}}
+</script></body></html>
