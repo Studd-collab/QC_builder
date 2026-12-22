@@ -1083,6 +1083,101 @@ Public Function QC_LogKlik(ByVal ws As Worksheet, ByVal Target As Range) As Bool
     Next
 End Function
 
+' A change on a QC sheet (called from each sheet): formulas deleted together with the data are put back,
+' and the charts are fitted to the current target and SD (so a sheet can be emptied and reused with new limits)
+Public Sub QC_Aendret(ByVal ws As Worksheet, ByVal Target As Range)
+    Dim cf As Worksheet, lastR As Long, i As Long, r0 As Long, rE As Long, c0 As Long, c1 As Long
+    Dim blk As Range, ar As Range, r As Long, c As Long, tpl As Range, cel As Range, ev As Boolean
+    ev = Application.EnableEvents
+    On Error GoTo Slut
+    Set cf = ThisWorkbook.Worksheets("QC_cfg")
+    lastR = cf.Cells(cf.Rows.Count, 1).End(xlUp).Row
+    Application.EnableEvents = False
+    For i = 2 To lastR
+        If CStr(cf.Cells(i, 2).Value) = ws.Name Then
+            r0 = CLng(cf.Cells(i, 6).Value): rE = CLng(cf.Cells(i, 7).Value)
+            c0 = CLng(cf.Cells(i, 8).Value) - 1: c1 = CLng(cf.Cells(i, 13).Value)
+            Set blk = Application.Intersect(Target, ws.Range(ws.Cells(r0, c0), ws.Cells(rE - 1, c1)))
+            If Not blk Is Nothing Then
+                For Each ar In blk.Areas
+                    For r = ar.Row To ar.Row + ar.Rows.Count - 1
+                        For c = c0 To c1
+                            Set tpl = ws.Cells(rE, c)
+                            If tpl.HasFormula Then
+                                Set cel = ws.Cells(r, c)
+                                If Not cel.HasFormula Then
+                                    If IsEmpty(cel.Value) Then cel.FormulaR1C1 = tpl.FormulaR1C1
+                                End If
+                            End If
+                        Next
+                    Next
+                Next
+            End If
+        End If
+    Next
+    QC_Akse ws
+Slut:
+    Application.EnableEvents = ev
+End Sub
+
+' Fits the value axis of each Shewhart chart on the sheet to its zones (target ± SD) and its points, one step per SD
+Public Sub QC_Akse(ByVal ws As Worksheet)
+    Dim co As ChartObject, s As Series, v As Variant, x As Variant, top() As Double, lo As Double, hi As Double
+    Dim j As Long, nA As Long, g As Long, harZ As Boolean, sd As Double
+    On Error Resume Next
+    For Each co In ws.ChartObjects
+        harZ = False: nA = 0: lo = 1E+300: hi = -1E+300: sd = 0
+        For Each s In co.Chart.SeriesCollection
+            v = Empty
+            v = s.Values
+            If IsArray(v) Then
+                If s.ChartType = xlAreaStacked Then
+                    If nA = 0 Then ReDim top(LBound(v) To UBound(v))
+                    For j = LBound(v) To UBound(v)
+                        x = v(j)
+                        If Not IsError(x) And Not IsEmpty(x) And IsNumeric(x) Then
+                            If nA = 0 Then
+                                If CDbl(x) < lo Then lo = CDbl(x)
+                            End If
+                            top(j) = top(j) + CDbl(x)
+                            If nA = 2 And sd = 0 Then sd = CDbl(x)
+                            If nA > 0 And top(j) > hi Then hi = top(j)
+                        End If
+                    Next
+                    nA = nA + 1: harZ = True
+                Else
+                    For j = LBound(v) To UBound(v)
+                        x = v(j)
+                        If Not IsError(x) And Not IsEmpty(x) And IsNumeric(x) Then
+                            If CDbl(x) < lo Then lo = CDbl(x)
+                            If CDbl(x) > hi Then hi = CDbl(x)
+                        End If
+                    Next
+                End If
+            End If
+        Next
+        If harZ And hi > lo And hi < 1E+299 Then
+            For g = 1 To 2
+                If g = 2 And Not co.Chart.HasAxis(xlValue, xlSecondary) Then
+                    co.Chart.HasAxis(xlValue, xlSecondary) = True
+                    With co.Chart.Axes(xlValue, xlSecondary)
+                        .TickLabelPosition = xlTickLabelPositionNone
+                        .MajorTickMark = xlTickMarkNone
+                        .Format.Line.Visible = 0
+                    End With
+                End If
+                With co.Chart.Axes(xlValue, g)
+                    If Abs(.MinimumScale - lo) > 1E-09 Or .MinimumScaleIsAuto Then .MinimumScale = lo
+                    If Abs(.MaximumScale - hi) > 1E-09 Or .MaximumScaleIsAuto Then .MaximumScale = hi
+                    If sd > 0 Then
+                        If Abs(.MajorUnit - sd) > 1E-09 Then .MajorUnit = sd
+                    End If
+                End With
+            Next
+        End If
+    Next
+End Sub
+
 Public Function QC_Besked(ByVal txt As String, ByVal knap As VbMsgBoxStyle, ByVal titel As String) As VbMsgBoxResult
     QC_Sidste = txt
     If QC_Stille Then
@@ -1935,7 +2030,7 @@ function vbaProject(sheetCodes){
  const CR=s=>s.replace(/\r?\n/g,'\r\n');
  const doc=(nm,base)=>`Attribute VB_Name = "${nm}"\nAttribute VB_Base = "0{${base}}"\nAttribute VB_GlobalNameSpace = False\nAttribute VB_Creatable = False\nAttribute VB_PredeclaredId = True\nAttribute VB_Exposed = True\nAttribute VB_TemplateDerived = False\nAttribute VB_Customizable = True\n`;
  const frmHead=`Attribute VB_Name = "frmQC"\nAttribute VB_Base = "0${vbaGuid()}${vbaGuid()}"\nAttribute VB_GlobalNameSpace = False\nAttribute VB_Creatable = False\nAttribute VB_PredeclaredId = True\nAttribute VB_Exposed = False\nAttribute VB_TemplateDerived = False\nAttribute VB_Customizable = False\n`;
- const dbl=`Option Explicit\n\n' Double-click in the Kommentar column of a run opens the QC-log window\nPrivate Sub Worksheet_BeforeDoubleClick(ByVal Target As Range, Cancel As Boolean)\n    If QC_LogKlik(Me, Target) Then Cancel = True\nEnd Sub\n`;
+ const dbl=`Option Explicit\n\n' Double-click in the Kommentar column of a run opens the QC-log window\nPrivate Sub Worksheet_BeforeDoubleClick(ByVal Target As Range, Cancel As Boolean)\n    If QC_LogKlik(Me, Target) Then Cancel = True\nEnd Sub\n\n' Deleted data: puts the formulas back and fits the charts to target and SD\nPrivate Sub Worksheet_Change(ByVal Target As Range)\n    QC_Aendret Me, Target\nEnd Sub\n`;
  const mods=[{name:'ThisWorkbook',doc:1,src:doc('ThisWorkbook','00020819-0000-0000-C000-000000000046')},...sheetCodes.map(c=>({name:c,doc:1,src:doc(c,'00020820-0000-0000-C000-000000000046')+dbl})),
   {name:'QCModul',std:1,src:VBA_MOD},{name:'clsQC',src:VBA_CLS},{name:'frmQC',form:1,src:frmHead+VBA_FRM}];
  const rec=(id,d)=>bcat([le(id,2),le(d.length,4),d]),rS=(id,s)=>rec(id,cp1252(s)),rU=(id,s)=>rec(id,u16(s)),E=new Uint8Array(0);
@@ -1990,7 +2085,8 @@ function buildXlsx(opt={}){
  A.forEach((a,i)=>{const ev=EV[a.id],l=ev.out.at(-1),r=5+i,d=a.dec??2,L=ev.L,g=G[a.id],q=qn(a.id);
   const vals_=[a.name,a.unit,a.lot,CHARTS[a.chart]?.[0],+a.n,L?L.m:null,L?L.s:null,ev.out.length,l?serial(l.r.date):null,l?l.mean:null,l?l.z:null,l?l.hit.join(', '):'',l?ST[l.st]:'Ingen kørsler',ev.out.filter(x=>x.st==='warn').length,ev.out.filter(x=>x.st==='rej').length,ev.out.filter(x=>x.hit.length&&!x.r.logged).length];
   const rg=c=>`${q}!$${colL(c)}$${g.r0}:$${colL(c)}$${g.rE}`,last=c=>`LOOKUP(2,1/(${rg(g.cNo)}<>""),${rg(c)})`;
-  const fx=[,,,,,,,`COUNT(${rg(g.cNo)})`,`IFERROR(${last(g.cD)},"")`,`IFERROR(${last(g.cM)},"")`,`IFERROR(${last(g.cZM)},"")`,`IFERROR(${last(g.cRule)}&"","")`,
+  const cel=c=>`${q}!$${colL(c)}$3`,cel4=`${q}!$${colL(g.b+5)}$4`;
+  const fx=[,,`${cel(g.b+2)}&""`,,,`IF(${cel(g.b+5)}="","",${cel(g.b+5)})`,`IF(${cel4}="","",${cel4})`,`COUNT(${rg(g.cNo)})`,`IFERROR(${last(g.cD)},"")`,`IFERROR(${last(g.cM)},"")`,`IFERROR(${last(g.cZM)},"")`,`IFERROR(${last(g.cRule)}&"","")`,
    `IF(H${r}=0,"Ingen kørsler",IFERROR(IF(${last(g.cSt)}&""="OK","I kontrol",IF(${last(g.cSt)}&""="","Ingen grænser",${last(g.cSt)}&"")),""))`,`COUNTIF(${rg(g.cSt)},"Advarsel")`,`COUNTIF(${rg(g.cSt)},"Afvist")`,`COUNTIFS(${rg(g.cSt)},"Advarsel",${rg(g.cC)},"")+COUNTIFS(${rg(g.cSt)},"Afvist",${rg(g.cC)},"")`];
   vals_.forEach((v,c)=>ov.set(r,c,v,st(c===0||c===12?1:0,0,c===8?NF.date:c===5||c===6||c===9?nfD(d+1):c===10?2:0),fx[c]));
  });
@@ -2070,24 +2166,31 @@ function buildXlsx(opt={}){
     sw.set(r,cH+8,o&&o.st==='warn'?o.mean:null,hs,`IF(${StC}${r}="Advarsel",${M}${r},NA())`);
     sw.set(r,cH+9,o&&o.st==='rej'?o.mean:null,hs,`IF(${StC}${r}="Afvist",${M}${r},NA())`);
     sw.set(r,cH+10,o&&sv!=null&&sv>ucl?sv:null,hs,`IF(AND(ISNUMBER(${SC}${r}),ISNUMBER(${UC}${r})),IF(${SC}${r}>${UC}${r},${SC}${r},NA()),NA())`)};
-   // exported runs
-   O.forEach((o,i)=>{const r=r0+i,s=o.st;
-    sw.set(r,cNo,o.r.no,sNo);sw.set(r,cD,serial(o.r.date),sDt);sw.set(r,cT,tfrac(o.r.time),sTi);sw.set(r,cI,o.r.init||'',sT);
+   // the live rule and status formulas of a row (also used for the rows of new runs)
+   const ruleF=r=>{const c=conds(r),z=`${Zm}${r}`;
+    const rej=c.filter(([k])=>R[k].act==='rej').map(x=>x[1]),warn=c.filter(([k])=>R[k].act!=='rej').map(x=>x[1]);
+    return[c.length?`IF(${z}="","",SUBSTITUTE(TRIM(${c.map(([k,f])=>`IF(${f},"${k} ","")`).join('&')})," ",", "))`:'""',`IF(${z}="","",IF(${orF(rej)},"Afvist",IF(${orF(warn)},"Advarsel","OK")))`]};
+   const noF=(r,keep,no)=>`IF(COUNT(${rngOf(r)})=0,"",${keep?`IF(${keep},${no},`:''}MAX($${No}$${r0-1}:${No}${r-1})+1${keep?')':''})`;
+   // exported runs: number, rule and status show the app's decision as long as the row holds the run's own date and first result;
+   // when the data are deleted (to reuse the sheet) the row is empty again and new data are judged by the formulas
+   O.forEach((o,i)=>{const r=r0+i,s=o.st,dS=serial(o.r.date),v0=o.v[0];
+    const keep=isFinite(dS)&&isFinite(v0)?`AND(${colL(cD)}${r}=${dS},${colL(cB)}${r}=${v0})`:'';
+    const xq=t=>'"'+String(t).replace(/"/g,'""')+'"',[fR,fS]=ruleF(r);
+    sw.set(r,cNo,o.r.no,sNo,keep?noF(r,keep,o.r.no):null);sw.set(r,cD,dS,sDt);sw.set(r,cT,tfrac(o.r.time),sTi);sw.set(r,cI,o.r.init||'',sT);
     for(let j=0;j<n;j++)sw.set(r,cB+j,o.v[j]??null,sV);
     calc(r,o);
-    sw.set(r,cRule,o.hit.join(', '),sT);sw.set(r,cSt,s==='ok'?'OK':ST[s]||'',sSt);sw.set(r,cC,o.r.cmt||'',sC);
+    const hT=o.hit.join(', '),sTx=s==='ok'?'OK':ST[s]||'';
+    sw.set(r,cRule,hT,sT,keep?`IF(${keep},${xq(hT)},${fR})`:null);sw.set(r,cSt,sTx,sSt,keep?`IF(${keep},${xq(sTx)},${fS})`:null);sw.set(r,cC,o.r.cmt||'',sC);
    });
    // rows for new runs: date, time, initials, determinations and comment are typed (by the input window or by hand); the rest is formulas
-   {const lastNo=O.at(-1)?.r.no||0;
-    for(let k2=1;k2<=CAP;k2++){const r=rN+k2;
-     sw.set(r,cNo,'',sNo,`IF(COUNT(${rngOf(r)})=0,"",${lastNo}+${k2})`);
+   {for(let k2=1;k2<=CAP;k2++){const r=rN+k2;
+     sw.set(r,cNo,'',sNo,noF(r,''));
      sw.set(r,cD,null,sDt);sw.set(r,cT,null,sTi);sw.set(r,cI,null,sT);
      for(let j=0;j<n;j++)sw.set(r,cB+j,null,sV);
      calc(r,null);
-     const c=conds(r),z=`${Zm}${r}`;
-     sw.set(r,cRule,'',sT,c.length?`IF(${z}="","",SUBSTITUTE(TRIM(${c.map(([k,f])=>`IF(${f},"${k} ","")`).join('&')})," ",", "))`:'""');
-     const rej=c.filter(([k])=>R[k].act==='rej').map(x=>x[1]),warn=c.filter(([k])=>R[k].act!=='rej').map(x=>x[1]);
-     sw.set(r,cSt,'',sSt,`IF(${z}="","",IF(${orF(rej)},"Afvist",IF(${orF(warn)},"Advarsel","OK")))`);
+     const[fR,fS]=ruleF(r);
+     sw.set(r,cRule,'',sT,fR);
+     sw.set(r,cSt,'',sSt,fS);
      sw.set(r,cC,null,sC);
     }
    }
