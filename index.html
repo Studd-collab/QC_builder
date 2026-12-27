@@ -1018,9 +1018,9 @@ const colL=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65
 const serial=iso=>{const m=String(iso||'').match(/^(\d{4})-(\d\d)-(\d\d)/);return m?(Date.UTC(+m[1],m[2]-1,+m[3])-Date.UTC(1899,11,30))/864e5:null};
 function styler(){
  const fonts=['<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="16"/><color rgb="FF1F4E79"/><name val="Calibri"/><family val="2"/></font>','<font><i/><sz val="10"/><color rgb="FF595959"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><color rgb="FF1E6B34"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><color rgb="FF6B4E00"/><name val="Calibri"/><family val="2"/></font>','<font><b/><sz val="11"/><color rgb="FFA4262C"/><name val="Calibri"/><family val="2"/></font>'];
- const fc=['1F4E79','FFFBEA','E6F4EA','FFF4CE','FDE7E9','F2F2F2','B4C6E7','FFE699','C6E0B4','F8CBAD','DDEBF7','FFF2CC','E2EFDA','FCE4D6'];
+ const fc=['1F4E79','FFFBEA','E6F4EA','FFF4CE','FDE7E9','F2F2F2','B4C6E7','FFE699','C6E0B4','F8CBAD','DDEBF7','FFF2CC','E2EFDA','FCE4D6','00B050','FFFF00','FF0000','BFC5CE'];
  const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>',...fc.map(c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`)];
- const F={head:2,yel:3,ok:4,warn:5,rej:6,grey:7,lv0:8,lv1:9,lv2:10,lv3:11,lt0:12,lt1:13,lt2:14,lt3:15};
+ const F={head:2,yel:3,ok:4,warn:5,rej:6,grey:7,lv0:8,lv1:9,lv2:10,lv3:11,lt0:12,lt1:13,lt2:14,lt3:15,zok:16,zwarn:17,zrej:18,base:19};
  const NF={d0:1,d1:165,d2:2,d3:166,d4:167,date:164,time:168};
  const xfs=['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'],memo={},meta=[[0,0]];
  // estimated display width (in characters) of a value shown with style s
@@ -2102,8 +2102,107 @@ function vbaProject(sheetCodes){
   ['frmQC/\x01CompObj',hexB('0100feff030a0000ffffffff00000000000000000000000000000000190000004d6963726f736f667420466f726d7320322e3020466f726d0010000000456d626564646564204f626a6563740000000000f439b271000000000000000000000000')],
   ['frmQC/\x03VBFrame',cp1252(CR('VERSION 5.00\nBegin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} frmQC \n   Caption         =   "Indtast QC-resultater"\n   ClientHeight    =   3000\n   ClientLeft      =   120\n   ClientTop       =   465\n   ClientWidth     =   6000\n   StartUpPosition =   1  \'CenterOwner\nEnd\n'))]];
  return cfbWrite(files)}
+// the sheet "Forklaring": one explanation for all QC sheets (they share the same layout), with only the parts the chosen setups use
+function explainXml(A,X,{withOv,withLog,withVba,rowColor}){
+ const{st,F}=X,w=sheetW(),sub=n=>String(n).replace(/\d/g,c=>'₀₁₂₃₄₅₆₇₈₉'[c]);let r=1;
+ const c0=st(1,0,0,1,true),c1=st(0,0,0,1,true),hd=st(2,F.head,0,1,true),line=(t,s)=>w.set(r++,0,t,s);
+ let nc=3;const sec=(t,h)=>{nc=h.length;r++;line(t,st(3,0,0,0));h.forEach((x,i)=>w.set(r,i,x,hd));r++};
+ const row=(a,b,c='',d,s=c0)=>{w.set(r,0,a,s);w.set(r,1,b,c1);if(nc>2)w.set(r,2,c,c1);if(d!=null)w.set(r,3,d,c1);r++};
+ // one entry per setup; its series share the chart, determinations, rules and limits
+ const sets=[...new Set(A.map(a=>a.setId))].map(id=>{const L=A.filter(a=>a.setId===id),s=L[0];return{L,s,n:+s.n||1,name:S.analytes[id]?.name||s.name,o:calcOpt(s)}});
+ const multi=sets.some(x=>x.n>1),single=sets.some(x=>x.n===1),maxN=Math.max(1,...sets.map(x=>x.n)),names=l=>l.map(x=>x.name).join(', '),anyCalc=sets.some(x=>x.o.ms||x.o.rng),only=(l,t)=>l.length===sets.length?'':` Gælder ${names(l)}.`;
+ const fN='Forklaring',lN='Ligning';
+ line('Forklaring',st(3,0,0,0));
+ line('Alle QC-ark er sat op på samme måde, så forklaringen gælder dem alle. Ved flere niveauer står de samme kolonner ved siden af hinanden for hvert niveau.',st(4,0,0,0));
+
+ sec('Felterne øverst på QC-arket',['Felt',fN,lN]);
+ row('Lot, Enhed, Niveau','Kontrolmaterialets lot, analyttens enhed og kontrollens niveau.');
+ row('Target (x̄)','Den værdi, kontrollen forventes at ligge på. Gult felt, som kan rettes, fx ved nyt lot.'+(anyCalc?' Enten indtastet eller beregnet, se "Beregnede grænser".':' Indtastet i appen.'));
+ row('SD','Standardafvigelsen, dvs. hvor meget resultaterne normalt varierer. Gult felt, som kan rettes.'+(anyCalc?' Enten indtastet eller beregnet, se "Beregnede grænser".':' Indtastet i appen.'));
+ if(multi)row('Range-grænse','Største tilladte forskel mellem bestemmelserne i samme kørsel. Gult felt, som kan rettes. Farver kun kolonnen Range og ændrer ikke status.');
+ row('± 2 SD','Advarselsgrænserne.','Target − 2 × SD   og   Target + 2 × SD');
+ row('± 3 SD','Afvisningsgrænserne.','Target − 3 × SD   og   Target + 3 × SD');
+ if(sets.some(x=>x.o.cv))row('CV %','Variationen i procent af target. Kun til information.'+only(sets.filter(x=>x.o.cv),''),'CV % = SD / Target × 100');
+
+ sec('Kolonnerne i tabellen',['Kolonne',fN,lN]);
+ row('#','Kørselsnummer. Nye kørsler får automatisk det næste nummer.','Højeste nummer ovenfor + 1');
+ row('Dato, Tid, Init.','Hvornår kørslen er lavet og af hvem. Tastes.');
+ if(multi)row('1. best.'+(maxN>2?` … ${maxN}. best.`:', 2. best.'),'Resultaterne af kontrollen i samme kørsel (bestemmelser). Tastes med det antal decimaler, der er valgt i appen.');
+ if(single)row('Værdi','Resultatet af kontrollen, når der kun er én bestemmelse pr. kørsel. Tastes med det antal decimaler, der er valgt i appen.');
+ if(multi)row('x̄','Gennemsnittet af bestemmelserne i kørslen.','x̄ = (1. best. + 2. best. + …) / antal bestemmelser');
+ row(multi?'1. best. (SD), 2. best. (SD)'+(maxN>2?' …':'')+(single?'  /  z-score (SD)':''):'z-score (SD)','z-score: hvor mange SD resultatet ligger fra target. 0 er lige på target, og minus betyder under target.','z = (resultat − Target) / SD');
+ if(multi)row('Range (R)','Forskellen mellem den højeste og den laveste bestemmelse i kørslen.','R = højeste bestemmelse − laveste bestemmelse');
+ row('Regel','De QC-regler, kørslen bryder. Tom, når ingen regler er brudt. '+(multi?'Reglerne tjekker både kørslens x̄ og hver enkelt bestemmelse. ':'')+'Hver regel er forklaret under "Regler".');
+ row('Status','OK: ingen regler er brudt. Advarsel: en regel med handlingen Advarsel er brudt. Afvist: en regel med handlingen Afvis er brudt. Kørsler fra appen beholder den afgørelse, de fik i appen.');
+ row('Kommentar',withVba?'Dobbeltklik på cellen for at skrive kommentar, korrigerende handling og beslutning. Det gemmes også i arket QC-log.':'Bemærkninger til kørslen. Tastes.');
+
+ sec('Farver',['Farve',fN,'Grænse']);
+ row('Grøn','z-score inden for grænsen.','|z| < 2',null,st(2,F.zok,0,1,true));
+ row('Gul','z-score på eller uden for ± 2 SD.','2 ≤ |z| < 3',null,st(1,F.zwarn,0,1,true));
+ row('Rød','z-score på eller uden for ± 3 SD.','|z| ≥ 3',null,st(2,F.zrej,0,1,true));
+ if(multi)row('Range (R)','Grøn under range-grænsen, rød på eller over. Uden farve, hvis der ikke er en range-grænse.','Rød, når R ≥ range-grænse');
+ const wh=rowColor?'Hele rækken':'Regel, Status og Kommentar';
+ row('Lys gul',wh+' farves, når kørslen har status Advarsel.','',null,st(1,F.warn,0,1,true));
+ row('Lys rød',wh+' farves, når kørslen har status Afvist.','',null,st(1,F.rej,0,1,true));
+ if(anyCalc)row('Mørkegrå','Indkøring: de kørsler, som grænserne er beregnet ud fra. Resten er driftskørsler. Ved regelbrud er kun kørselsnummeret mørkegråt.','',null,st(1,F.base,0,1,true));
+
+ // rules: only those that are on in at least one setup (R-4s needs two determinations)
+ const isOn=(x,k)=>!!x.s.rules?.[k]?.on&&(k!=='R-4s'||x.n>1),used=RULES.filter(([k])=>sets.some(x=>isOn(x,k)));
+ const EQ={'1-2s':'|z| ≥ 2   (vises ikke, når 1-3s også er brudt)','1-3s':'|z| ≥ 3','2-2s':'z ≥ 2 to gange i træk   eller   z ≤ −2 to gange i træk','R-4s':'R / SD ≥ 4','4-1s':'z ≥ 1 fire gange i træk   eller   z ≤ −1 fire gange i træk','10x':'z > 0 ti gange i træk   eller   z < 0 ti gange i træk'};
+ if(used.length){sec('Regler',['Regel','Udløses når',lN,'Handling']);
+  used.forEach(([k,d])=>{const g=[['Advarsel',sets.filter(x=>isOn(x,k)&&x.s.rules[k].act!=='rej')],['Afvis',sets.filter(x=>isOn(x,k)&&x.s.rules[k].act==='rej')],['Ikke i brug',sets.filter(x=>!isOn(x,k))]].filter(x=>x[1].length);
+   row(k,d+'.',EQ[k]||'',g.length===1?g[0][0]:g.map(([t,l])=>t+': '+names(l)).join('\n'))})}
+
+ // calculated limits: one section per number of runs; each equation is written once and names its setups when it does not apply to all of them
+ const seq=(q,N,f,sep)=>N<4?Array.from({length:N},(_,i)=>f(q+sub(i+1))).join(' + '):f(q+sub(1))+sep+f(q+sub(N)),sum=(q,N)=>seq(q,N,x=>x,` + ${q}${sub(2)} + … + `),sq=(q,N)=>`√( [ ${seq(q,N,x=>`(${x} − Target)²`,' + … + ')} ] / (${N} − 1) )`;
+ const byN={};sets.filter(x=>x.o.ms||x.o.rng).forEach(x=>{const N=+x.s.calcN||20;(byN[N]||(byN[N]=[])).push(x)});
+ Object.keys(byN).map(Number).sort((a,b)=>a-b).forEach(N=>{const l=byN[N],f=x=>fmt(x,3),ns=[...new Set(l.map(x=>x.n))].filter(n=>n>1).sort();
+  // a row for the setups that meet the condition
+  const on=(c,a,b,eq)=>{const k=l.filter(c);if(k.length)row(a,b+(k.length===l.length?'':` Gælder ${names(k)}.`),eq)};
+  sec(`Beregnede grænser: de første ${N} kørsler`,['Beregning',fN,lN]);
+  row('Gælder for',names(l)+`. Hver analyt og hvert niveau beregnes for sig ud fra sine første ${N} kørsler (efter kørselsnummer).`);
+  on(x=>x.o.ms&&x.n>1,'Target (x̄)',`Gennemsnittet af de første ${N} kørslers x̄. x̄₁ er x̄ i kørsel 1, x̄₂ i kørsel 2 osv.`,`Target = (${sum('x̄',N)}) / ${N}`);
+  on(x=>x.o.ms&&x.n===1,'Target (x̄)',`Gennemsnittet af de første ${N} kørslers resultater. x₁ er resultatet i kørsel 1, x₂ i kørsel 2 osv.`,`Target = (${sum('x',N)}) / ${N}`);
+  on(x=>x.o.ms&&!x.o.tot&&x.n>1,'SD',`Hvor meget de første ${N} kørslers x̄ varierer omkring target.`,`SD = ${sq('x̄',N)}`);
+  on(x=>x.o.ms&&x.n===1,'SD',`Hvor meget de første ${N} kørslers resultater varierer omkring target.`,`SD = ${sq('x',N)}`);
+  on(x=>x.n>1&&(x.o.rng||x.o.tot),'R̄ (mellemregning)',`Gennemsnittet af de første ${N} kørslers range. R₁ er range i kørsel 1 osv. Kørsler, der mangler en bestemmelse, tæller ikke med.`,`R̄ = (${sum('R',N)}) / ${N}`);
+  on(x=>x.o.tot,'SD af gennemsnit (mellemregning)',`Hvor meget de første ${N} kørslers x̄ varierer omkring target.`,`SD(x̄) = ${sq('x̄',N)}`);
+  ns.forEach(n=>{
+   on(x=>x.o.tot&&x.n===n,'SD inden for kørsel (mellemregning)',`Variationen mellem bestemmelserne i samme kørsel. ${f(D2[n])} er den faste faktor d2 for ${n} bestemmelser.`,`SD(inden) = R̄ / ${f(D2[n])}`);
+   on(x=>x.o.tot&&x.n===n,'SD (total SD)','Samler variationen mellem kørsler og inden for kørsler. Den bruges som SD på QC-arket.',`SD = √( SD(x̄)² + SD(inden)² × (${n} − 1) / ${n} )`)});
+  ns.forEach(n=>on(x=>x.o.rng&&x.n===n,'Range-grænse',`${f(D4[n])} er den faste faktor D4 for ${n} bestemmelser og svarer til ca. 3 SD.`,`Range-grænse = ${f(D4[n])} × R̄`));
+  on(x=>x.o.rng&&x.n===1,'Grænse for glidende range',`Bygger på forskellen fra kørsel til kørsel (MR), og ${f(D4[2])} er en fast faktor. Vises kun på range-kortet i appen, ikke i denne fil.`,`${N<3?`MR₂ = |x₂ − x₁|`:`MR₂ = |x₂ − x₁|, MR₃ = |x₃ − x₂|${N>3?' …':''}`}\nGrænse = ${f(D4[2])} × gennemsnittet af MR₂${N>2?` … MR${sub(N)}`:''}`);
+  on(x=>x.o.cv,'CV %','Den beregnede variation i procent af target. Kun til information.','CV % = SD / Target × 100');
+  on(x=>!x.o.ms,'Target og SD','Indtastet i appen og ikke beregnet.');
+  const few=l.flatMap(x=>x.L).map(a=>[a.name,evalA(a).out.filter(y=>y.base).length]).filter(y=>y[1]<N);
+  if(few.length)row('Foreløbige grænser',`Der var færre end ${N} kørsler, da filen blev lavet: ${few.map(([t,c])=>`${t} (${c} af ${N})`).join(', ')}. Lav filen igen fra appen, når alle er med.`);
+  row('Bemærk','Tallene er beregnet i appen, da filen blev lavet. De står fast og ændrer sig ikke, når du taster nye kørsler i Excel.')});
+ const fix=sets.filter(x=>!x.o.ms&&!x.o.rng);
+ if(fix.length&&anyCalc){sec('Faste grænser',['Felt',fN]);row(multi?'Target, SD og range-grænse':'Target og SD','Indtastet i appen og ikke beregnet. Gælder '+names(fix)+'.')}
+
+ sec('Kontrolkortet',['Del',fN,'Placering']);
+ row('Grønt område','Resultater inden for grænserne.','Target ± 2 SD');
+ row('Gule områder','Advarselsområdet.','Fra 2 SD til 3 SD på hver side af target');
+ row('Røde områder','Afvisningsområdet.','Fra 3 SD og ud');
+ row('Linjer','Grøn: target. Stiplet gul: ± 2 SD. Rød: ± 3 SD.');
+ row('Punkter',(multi?'Små punkter er de enkelte bestemmelser, og det store mørkeblå er kørslens x̄.':'Hvert punkt er en kørsels resultat.')+' Gul cirkel: kørslen har status Advarsel. Rød firkant: kørslen er Afvist.','Vandret: kørselsnummer. Lodret: resultat');
+
+ if(withOv){sec('Arket Oversigt',['Kolonne',fN,lN]);
+  row('Lot, Target, SD','Hentes fra QC-arket og følger med, når du retter dem der.');
+  row('Kørsler','Antal kørsler med resultat på QC-arket.');
+  row('Seneste dato, Seneste værdi, z-score, Regel','Den seneste kørsel. Værdi og z-score gælder '+(multi?'kørslens x̄ (eller resultatet ved én bestemmelse).':'kørslens resultat.'),`z = (${multi?'x̄':'resultat'} − Target) / SD`);
+  row('Status','Status for den seneste kørsel. "I kontrol" svarer til OK.');
+  row('Advarsler, Afvisninger','Antal kørsler på QC-arket med status Advarsel og Afvist.');
+  row('Uden log','Antal kørsler med advarsel eller afvisning, som mangler en kommentar.')}
+ if(withLog){sec('Arket QC-log',['Kolonne',fN]);
+  row('Registreret, Tid','Hvornår indførslen er skrevet.');
+  row('Analyt, Kørsel, Kørselsdato, Regel, Status','Den kørsel, indførslen handler om, og den brudte regel.');
+  row('Værdi, z-score',(multi?'Kørslens x̄':'Kørslens resultat')+' og z-score, da indførslen blev skrevet.');
+  row('Kommentar, Korrigerende handling, Beslutning, Initialer','Årsagen, hvad der er gjort, om kørslen er godkendt eller afvist, og hvem der har skrevet det.')}
+ return w.xml([32,66,62,34]);
+}
 function buildXlsx(opt={}){
- const pick=opt.ids?new Set(opt.ids):null,withOv=opt.ov!==false,withLog=opt.log!==false,withVba=opt.vba!==false;
+ const pick=opt.ids?new Set(opt.ids):null,withOv=opt.ov!==false,withLog=opt.log!==false,withVba=opt.vba!==false,withExpl=opt.expl!==false;
  const X=styler(),{st,F,NF}=X,files={},sheets=[],charts=[];
  const nfD=d=>NF['d'+Math.max(0,Math.min(4,d))];
  const fillOf=s=>s==='rej'?F.rej:s==='warn'?F.warn:s==='ok'?F.ok:0,fontOf=s=>s==='rej'?7:s==='warn'?6:s==='ok'?5:1;
@@ -2111,7 +2210,7 @@ function buildXlsx(opt={}){
  const lastN=+opt.last>0?+opt.last:0,EV={},keep=new Set();
  A.forEach(a=>{const ev=evalA(a),out=lastN?ev.out.slice(-lastN):ev.out;EV[a.id]={L:ev.L,out};out.forEach(o=>keep.add(o.r.id))});
  const uniq=n=>{let b=n.slice(0,31),k=b,i=2;while(names[k.toLowerCase()])k=b.slice(0,28)+' ('+i+++')';names[k.toLowerCase()]=1;return k};
- uniq('Oversigt');uniq('QC-log');uniq('QC_cfg');
+ uniq('Oversigt');uniq('QC-log');uniq('QC_cfg');uniq('Forklaring');
  // geometry: every QC sheet has its exported runs from row r0, then CAP empty rows for new runs (typed by the input window or by hand)
  const CAP=250,SN={},G={},SH=[],shMap={};
  const tfrac=t=>{const m=String(t||'').match(/^(\d{1,2}):(\d\d)/);return m?(+m[1]*60+ +m[2])/1440:null};
@@ -2301,6 +2400,7 @@ function buildXlsx(opt={}){
  Object.values(S.log).filter(x=>(!pick||!x.aid||pick.has(x.aid))&&(!lastN||!x.runId||keep.has(x.runId))).sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach((x,i)=>{const r=4+i,fl=rowColor?fillOf(x.st):0;
   [serial(x.date),x.time||'',SA(x.aid)?.name||x.an||'',x.no??'',serial(x.runDate),x.rule||'',x.st==='info'?'Import':ST[x.st]||'',x.val||'',x.z||'',x.cmt||'',x.act||'',x.dec==='afvist'?'Afvist':x.dec==='godkendt'?'Godkendt':'',x.init||''].forEach((v,c)=>lg.set(r,c,v,st(c===6?fontOf(x.st):0,fl,c===0||c===4?NF.date:0,1,c===9||c===10)))});
  if(withLog)sheets.push({name:'QC-log',xml:lg.xml([12,7,20,8,12,10,11,10,9,44,30,11,9],'',3)});
+ if(withExpl)sheets.push({name:'Forklaring',xml:explainXml(A,X,{withOv,withLog,withVba,rowColor})});
  // QC_cfg (hidden): where the input window writes each analyte and level; column numbers count from 1
  if(withVba){const cf=sheetW();['Opsætning','Ark','Analyt','Niveau','Best.','Første række','Sidste række','Dato','Tid','Init.','1. best.','Regel','Status','Kommentar','Target','SD','Decimaler','Enhed'].forEach((h,c)=>cf.set(1,c,h));
   let r=2;SH.forEach(S_=>S_.list.forEach(a=>{const g=G[a.id];[S.analytes[a.setId]?.name||S_.title,S_.name,a.comp||a.name,a.level||'',g.n,g.r0,g.rE,g.cD+1,g.cT+1,g.cI+1,g.cB+1,g.cRule+1,g.cSt+1,g.cC+1,`$${colL(g.b+5)}$3`,`$${colL(g.b+5)}$4`,a.dec??2,a.unit||''].forEach((v,c)=>cf.set(r,c,v));r++}));
@@ -2383,6 +2483,7 @@ function exportDlg(){
    <label class="row"><input type="checkbox" id="x-vba" ${pre?.vba===false?'':'checked'}>Knap til indtastning af nye resultater (makro – .xlsm-filen gemmes i en .zip)</label>
    <label class="row"><input type="checkbox" id="x-ov" ${pre?.ov===false?'':'checked'}>Oversigtsark med status for hver QC</label>
    <label class="row"><input type="checkbox" id="x-log" ${pre?.log===false?'':'checked'}>QC-log for de valgte analytter</label>
+   <label class="row"><input type="checkbox" id="x-expl" ${pre?.expl===false?'':'checked'}>Forklaring til kolonner, farver, regler og beregninger</label>
   </fieldset>
   <fieldset><legend>Kørsler</legend>
    <label class="row"><input type="radio" name="xr" value="all" ${pre?.last>0?'':'checked'}>Alle kørsler</label>
@@ -2402,7 +2503,7 @@ async function exportExcel(){
  const ids=$$('#xform input[name=xa]').filter(c=>c.checked).map(c=>c.value);
  if(!ids.length){$('#x-err').textContent='Vælg mindst én analyt.';return}
  let last=0;if($('#xform input[name=xr]:checked')?.value==='last'){last=parseInt($('#x-last').value,10);if(!(last>=1)){$('#x-err').textContent='Skriv hvor mange kørsler der skal med (mindst 1).';$('#x-last').focus();return}}
- const opt={ids,vba:$('#x-vba').checked,ov:$('#x-ov').checked,log:$('#x-log').checked,rowColor:$('#x-row').checked,last};
+ const opt={ids,vba:$('#x-vba').checked,ov:$('#x-ov').checked,log:$('#x-log').checked,expl:$('#x-expl').checked,rowColor:$('#x-row').checked,last};
  try{localStorage.setItem(XSEL,JSON.stringify({...opt,known:analytes().map(a=>a.id)}))}catch{}
  let bytes;try{bytes=buildXlsx(opt)}catch(e){console.error(e);toast('Excel-filen kunne ikke dannes.');return}
  closeDlg();
