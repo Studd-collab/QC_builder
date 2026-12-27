@@ -125,6 +125,15 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .box{border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .hint{font-size:12px;color:var(--mut)}
+.dd{position:relative;margin-left:24px;max-width:420px}
+.dd>summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:34px;padding:4px 10px;border:1px solid var(--line);border-bottom-color:light-dark(#616161,#8a8c90);border-radius:4px;background:var(--card);cursor:pointer;font-size:14px}
+.dd>summary::-webkit-details-marker{display:none}
+.dd>summary span{flex:1}.dd>summary svg{flex:none;transition:transform .15s}.dd[open]>summary svg{transform:rotate(180deg)}
+.ddp{position:absolute;z-index:4;left:0;right:0;top:calc(100% + 4px);background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgb(0 0 0/.18);padding:6px}
+.ddp label{display:flex;align-items:flex-start;gap:10px;padding:8px;border-radius:4px;cursor:pointer;font-size:14px}
+.ddp label:hover{background:var(--sel)}.ddp label.off{opacity:.5;cursor:not-allowed}
+.ddp input{margin-top:2px}.ddp small{display:block;font-size:12px;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){.dd>summary svg{transition:none}}
 .note{padding:10px 14px;border-radius:6px;background:var(--acc-bg);font-size:13px}
 .note.warn{background:var(--warn-bg);color:var(--warn)}
 .note.rej{background:var(--rej-bg);color:var(--rej)}
@@ -259,6 +268,7 @@ const PROFILES={
 const profRules=p=>Object.fromEntries(RULES.map(([k])=>{const a=PROFILES[p]?.[1][k];return[k,{on:!!a,act:a||(k==='1-2s'||k==='4-1s'||k==='10x'?'warn':'rej')}]}));
 const CHARTS={LJ:['Levey-Jennings','Fast middelværdi ± 1/2/3 SD'],IMR:['I – MR','Enkeltværdier + glidende range'],XR:['X̄ – R','Middelværdi af bestemmelser + range'],XS:['X̄ – S','Middelværdi + SD, 4+ bestemmelser']};
 const D4={2:3.267,3:2.574,4:2.282,5:2.114,6:2.004,7:1.924,8:1.864,9:1.816,10:1.777};
+const D2={2:1.128,3:1.693,4:2.059,5:2.326,6:2.534};
 const B4={2:3.267,3:2.568,4:2.266,5:2.089,6:1.970,7:1.882,8:1.815,9:1.761,10:1.716};
 const ST={ok:'I kontrol',warn:'Advarsel',rej:'Afvist',none:'Ingen grænser'};
 const ACTIONS=['Ingen – resultat godkendt med bemærkning','Kontrol kørt igen','Rekalibreret','Nyt reagens / ny lot','Ny kontrolflaske åbnet','Vedligehold / service','Andet (se kommentar)'];
@@ -299,7 +309,7 @@ let serC=null;const dirty=()=>{serC=null};
 function serAll(){
  if(serC)return serC;const list=[],map={};
  setups().forEach(a0=>{const a=norm(a0);a.comps.forEach(c=>a.levels.forEach(l=>{const x=a.cells?.[cellKey(c,l)]||{},id=sidOf(a,c,l);
-  const s={id,setId:a.id,cid:c.id,lid:l.id,grp:a.grp,name:serName(a,c,l),comp:c.name||a.name,level:l.name,unit:c.unit||'',dec:c.dec??2,lot:x.lot||'',mean:x.mean??null,sd:x.sd??null,rlim:x.rlim??null,codes:x.codes||'',chart:a.chart,n:a.n,lim:a.lim,calcN:a.calcN,zcol:a.zcol,rchart:a.rchart,each:a.each,rules:a.rules,profile:a.profile};
+  const s={id,setId:a.id,cid:c.id,lid:l.id,grp:a.grp,name:serName(a,c,l),comp:c.name||a.name,level:l.name,unit:c.unit||'',dec:c.dec??2,lot:x.lot||'',mean:x.mean??null,sd:x.sd??null,rlim:x.rlim??null,codes:x.codes||'',chart:a.chart,n:a.n,lim:a.lim,calcN:a.calcN,calcOpt:a.calcOpt,zcol:a.zcol,rchart:a.rchart,each:a.each,rules:a.rules,profile:a.profile};
   list.push(s);map[id]=s}))});
  return serC={list,map};
 }
@@ -311,8 +321,22 @@ const runsOf=aid=>Object.values(S.runs).filter(r=>r.aid===aid).sort((a,b)=>a.no-
 const vals=r=>fin((r.vals||[]).map(Number));
 
 /* ---------- evaluation ---------- */
+// what is calculated from the first N runs: ms = mean and SD, rng = range limit, tot = total SD instead of the SD of the run means, cv = CV %
+// (setups made before the menu existed have no calcOpt and keep calculating mean and SD only)
+const calcOpt=a=>{const o={ms:true,rng:false,tot:false,cv:false,...(a.calcOpt||{})},c=a.lim==='calc';return{ms:c&&o.ms,rng:c&&o.rng,tot:c&&o.ms&&o.tot&&+a.n>1,cv:c&&o.ms&&o.cv}};
+function baseOf(a,runs){
+ const n=+a.n||1,V=runs.slice(0,+a.calcN||20).map(vals),ms=V.map(avg),fm=fin(ms);
+ // ranges within a run need all n determinations (the factors depend on n); with one determination the moving range from run to run is used
+ const rs=n>1?V.filter(v=>v.length===n).map(v=>Math.max(...v)-Math.min(...v)):fin(ms.map((m,i)=>i?Math.abs(m-ms[i-1]):NaN));
+ const rbar=rs.length?avg(rs):NaN,sm=sdv(fm),sw=n>1?rbar/D2[n]:NaN,rl=rs.length>1&&rbar>0?D4[n>1?n:2]*rbar:NaN;
+ return{cnt:fm.length,m:avg(fm),sm,sw,st:isFinite(sw)?Math.sqrt(sm*sm+sw*sw*(n-1)/n):NaN,rbar,rcnt:rs.length,rl};
+}
+// the range limit in use: calculated or typed
+const rlimOf=(a,runs)=>calcOpt(a).rng?baseOf(a,runs).rl:num(a.rlim);
+const cvOf=L=>L&&L.m>0?L.s/L.m*100:NaN;
 function limitsOf(a,runs){
- if(a.lim==='calc'){const ms=fin(runs.slice(0,+a.calcN||20).map(r=>avg(vals(r))));if(ms.length<2)return null;const s=sdv(ms);return s>0?{m:avg(ms),s,calc:ms.length}:null}
+ const o=calcOpt(a);
+ if(o.ms){const b=baseOf(a,runs),s=o.tot?b.st:b.sm;return b.cnt>=2&&s>0?{m:b.m,s,calc:b.cnt,tot:o.tot}:null}
  const m=num(a.mean),s=num(a.sd);return isFinite(m)&&isFinite(s)&&s>0?{m,s}:null;
 }
 // z rounded to 9 decimals, so a result at exactly 2 or 3 SD (e.g. 7 with target 10, SD 1) counts as at the limit
@@ -354,7 +378,9 @@ function secData(a,ev){
  if(a.chart==='XS'&&n>1){lab='SD mellem bestemmelser';vs=o.map(x=>x.s);f=B4[n]||1.716;sym='S̄';key='S'}
  else if(n>1&&a.chart!=='IMR'){lab='Range mellem bestemmelser';vs=o.map(x=>x.rng);f=D4[n]||1.777;sym='R̄';key='Range'}
  else{lab='Glidende range (MR)';vs=o.map(x=>x.mr);f=3.267;sym='MR̄';key='MR'}
- const v=fin(vs),bar=v.length?avg(v):NaN;return{lab,vs,bar,ucl:f*bar,sym,f,key};
+ // the centre line and limit come from the first N runs when the range limit is calculated, otherwise from all runs shown
+ const first=calcOpt(a).rng,v=fin(first?evalA(a).out.slice(0,+a.calcN||20).map(x=>key==='S'?x.s:key==='Range'?(x.v.length===n?x.rng:null):x.mr):vs),bar=v.length?avg(v):NaN;
+ return{lab,vs,bar,ucl:f*bar,sym,f,key,first};
 }
 const pill=(st,hit)=>`<span class="pill ${st==='none'?'':st}">${esc(ST[st]||'–')}${hit&&hit.length?' · '+esc(hit[0]):''}</span>`;
 const unresolved=()=>{const q=[];analytes().forEach(a=>{evalA(a).out.forEach(o=>{if(o.hit.length&&!o.r.logged)q.push({a,r:o.r,o})})});return q};
@@ -541,6 +567,7 @@ function editor(a0){
   <fieldset><legend>Kontrolgrænser</legend>
    <label class="row"><input type="radio" name="lim" data-f="lim" value="fixed" ${!calc?'checked':''}>Fast target – middelværdi og SD indtastes i tabellen</label>
    <label class="row"><input type="radio" name="lim" data-f="lim" value="calc" ${calc?'checked':''}>Beregn ud fra de første <input id="f-calcN" data-f="calcN" inputmode="numeric" value="${esc(a.calcN||20)}" aria-label="Antal kørsler til grundlag" style="width:60px;min-height:30px"> kørsler</label>
+   ${calc?`<details class="dd" id="calcdd"${cur.dd?' open':''}>${calcMenu(a)}</details>`:''}
   </fieldset>
  </div>
  <div class="sec"><b>Lot og kontrolgrænser pr. analyt og niveau</b>
@@ -560,22 +587,35 @@ function editor(a0){
   <div class="btns"><button class="btn" data-act="kort" data-id="${esc(ss[0]?.id||'')}">Vis kontrolkort</button><button class="btn dang" data-act="delA" data-id="${esc(a.id)}">Slet analyt</button></div>
  </div>`;
 }
+// the menu that chooses what is calculated from the first N runs
+const calcNames=a=>{const o=calcOpt(a),n=+a.n||1;return[o.ms&&(o.tot?'x̄ og total SD':'x̄ og SD'),o.rng&&(n>1?'range-grænse':'grænse for glidende range'),o.cv&&'CV %'].filter(Boolean)};
+function calcMenu(a){
+ const o=calcOpt(a),n=+a.n||1,N=a.calcN||20,it=(k,t,d,off)=>`<label class="${off?'off':''}"><input type="checkbox" data-f="copt" data-k="${k}" ${o[k]?'checked':''} ${off?'disabled':''}><span>${t}<small>${d}</small></span></label>`;
+ const txt=calcNames(a).join(', ');
+ return `<summary aria-label="Vælg hvad der beregnes"><span>Beregn: ${esc(txt)}</span>${CHEV}</summary><div class="ddp">`
+ +it('ms','x̄ og SD',`Gennemsnit og SD af de første ${esc(N)} kørslers ${n>1?'gennemsnit':'resultater'}`)
+ +(n>1?it('rng','Range-grænse',`${fmt(D4[n],3)} × gennemsnittet af kørslernes range (højeste − laveste bestemmelse)`):it('rng','Grænse for glidende range','3,267 × gennemsnittet af forskellen fra kørsel til kørsel. Vises på range-kortet i appen'))
+ +(n>1?it('tot','Total SD i stedet for SD af gennemsnit','Medregner også variationen mellem bestemmelserne i samme kørsel',!o.ms):'')
+ +it('cv','CV %','SD / x̄ × 100. Kun til information',!o.ms)+'</div>';
+}
 function limRows(a){
- const calc=a.lim==='calc';
- return a.comps.map(c=>a.levels.map((l,i)=>{const x=a.cells?.[cellKey(c,l)]||{},d=c.dec??2,s=SA(sidOf(a,c,l)),k=esc(c.id)+'" data-li="'+esc(l.id);
+ const co=calcOpt(a),calc=co.ms;
+ return a.comps.map(c=>a.levels.map((l,i)=>{let x=a.cells?.[cellKey(c,l)]||{};const d=c.dec??2,s=SA(sidOf(a,c,l)),k=esc(c.id)+'" data-li="'+esc(l.id);
+  // calculated values are shown in the locked fields; typed ones are kept and come back with "Fast target"
+  if(s&&(co.ms||co.rng)){const rr=runsOf(s.id),L=co.ms?limitsOf(s,rr):null,q=(v,p)=>isFinite(v)?+v.toFixed(p):null;x={...x};if(co.ms){x.mean=q(L?.m??NaN,d+1);x.sd=q(L?.s??NaN,d+1)}if(co.rng)x.rlim=q(rlimOf(s,rr),d+1)}
   return `<tr><td>${i===0?`<b>${esc(c.name||a.name)}</b>`:''}</td><td>${esc(l.name||'–')}</td>
   <td><input data-xf="lot" data-ci="${k}" value="${esc(x.lot||'')}" aria-label="Lot" style="width:100px"></td>
   <td><input data-xf="mean" data-ci="${k}" inputmode="decimal" value="${esc(fmt(num(x.mean),d+1).replace(/0$/,'')||'')}" ${calc?'disabled':''} aria-label="Middelværdi" style="width:100px"></td>
-  <td><input data-xf="sd" data-ci="${k}" inputmode="decimal" value="${esc(fmt(num(x.sd),d+1).replace(/0$/,'')||'')}" ${calc?'disabled':''} aria-label="SD" style="width:90px"></td>${+a.n>1?`<td><input data-xf="rlim" data-ci="${k}" inputmode="decimal" value="${esc(isFinite(num(x.rlim))?String(num(x.rlim)).replace('.',','):'')}" aria-label="Range-grænse" style="width:90px"></td>`:''}
+  <td><input data-xf="sd" data-ci="${k}" inputmode="decimal" value="${esc(fmt(num(x.sd),d+1).replace(/0$/,'')||'')}" ${calc?'disabled':''} aria-label="SD" style="width:90px"></td>${+a.n>1?`<td><input data-xf="rlim" data-ci="${k}" inputmode="decimal" value="${esc(isFinite(num(x.rlim))?String(num(x.rlim)).replace('.',','):'')}" ${co.rng?'disabled':''} aria-label="Range-grænse" style="width:90px"></td>`:''}
   <td class="sub" id="lr-${esc(c.id)}-${esc(l.id)}">${s?esc(limShort(s)):''}</td></tr>`}).join('')).join('');
 }
 function limShort(s){const L=limitsOf(s,runsOf(s.id)),d=s.dec??2;
- if(!L)return s.lim==='calc'?'Beregnes efter 2 kørsler':'Angiv middelværdi og SD';
- return `±2 SD: ${fmt(L.m-2*L.s,d)} – ${fmt(L.m+2*L.s,d)}${L.calc?` (af ${L.calc} kørsler)`:''}`;
+ if(!L)return calcOpt(s).ms?'Beregnes efter 2 kørsler':'Angiv middelværdi og SD';
+ return `±2 SD: ${fmt(L.m-2*L.s,d)} – ${fmt(L.m+2*L.s,d)}${calcOpt(s).cv&&isFinite(cvOf(L))?` · CV ${fmt(cvOf(L),1)} %`:''}${L.calc?` (af ${L.calc} kørsler)`:''}`;
 }
 function limTxt(a,L){
- if(!L)return a.lim==='calc'?'Grænserne beregnes, når der er mindst 2 kørsler.':'Angiv middelværdi og SD for at aktivere regelkontrollen.';
- const d=a.dec??2;return `±2 SD: ${fmt(L.m-2*L.s,d)} – ${fmt(L.m+2*L.s,d)} · ±3 SD: ${fmt(L.m-3*L.s,d)} – ${fmt(L.m+3*L.s,d)}${L.calc?` · beregnet af ${L.calc} kørsler: x̄ ${fmt(L.m,d+1)}, SD ${fmt(L.s,d+1)}`:''}`;
+ if(!L)return calcOpt(a).ms?'Grænserne beregnes, når der er mindst 2 kørsler.':'Angiv middelværdi og SD for at aktivere regelkontrollen.';
+ const d=a.dec??2;return `±2 SD: ${fmt(L.m-2*L.s,d)} – ${fmt(L.m+2*L.s,d)} · ±3 SD: ${fmt(L.m-3*L.s,d)} – ${fmt(L.m+3*L.s,d)}${L.calc?` · beregnet af ${L.calc} kørsler: x̄ ${fmt(L.m,d+1)}, ${L.tot?'total SD':'SD'} ${fmt(L.s,d+1)}`:''}`;
 }
 function setField(t){
  const a=S.analytes[cur.aid];if(!a)return;ensureNorm(a);
@@ -590,8 +630,11 @@ function setField(t){
   $('#alist').innerHTML=alist();return}
  else if(f==='name'){a.name=t.value;lims=true}
  else if(f==='calcN'){const v=parseInt(t.value,10);if(v>=2){a.calcN=v;lims=true}}
+ else if(f==='copt'){const o={ms:true,rng:false,tot:false,cv:false,...(a.calcOpt||{}),[t.dataset.k]:t.checked};
+  if(!o.ms&&!o.rng){t.checked=true;return toast('Vælg mindst x̄ og SD eller range, eller brug Fast target.')}
+  a.calcOpt=o;lims=true}
  else if(f==='n'){a.n=+t.value;full=true}
- else if(f==='chart'||f==='lim'){a[f]=t.value;full=true}
+ else if(f==='chart'||f==='lim'){a[f]=t.value;full=true;if(f==='lim'&&t.value==='calc'&&!a.calcOpt)a.calcOpt={ms:true,rng:true,tot:false,cv:false}}
  else if(f==='grp'){if(t.value==='__new'){t.value=gOf(a);return moveDlg(a.id,true)}a.grp=t.value;delete cur.shut[t.value];full=true}
  else if(['zcol','rchart','each'].includes(f))a[f]=t.checked;
  else if(f==='ron'||f==='ract'){a.rules=a.rules||{};const r=a.rules[t.dataset.k]||(a.rules[t.dataset.k]={on:false,act:'warn'});if(f==='ron'){r.on=t.checked;full=true}else r.act=t.value;a.profile='custom'}
@@ -600,7 +643,8 @@ function setField(t){
  $('#alist').innerHTML=alist();
  if(full){$('#editor').innerHTML=editor(a);return}
  $('#edname').textContent=a.name;
- if(lims)$('#lims').innerHTML=limRows(a);
+ if(lims){$('#lims').innerHTML=limRows(a);const dd=$('#calcdd');
+  if(dd){const k=document.activeElement?.dataset?.f==='copt'?document.activeElement.dataset.k:'';dd.innerHTML=calcMenu(a);if(k)$(`#calcdd [data-k="${k}"]`)?.focus()}}
  $('#nav').innerHTML=navHTML();
 }
 function addPart(kind){
@@ -757,17 +801,17 @@ function vKort(){
   return `<tr class="${cls?'r-'+cls:''}"><td>${esc(r.no)}</td><td>${esc(dDK(r.date))}</td><td>${esc(r.init)}</td>${Array.from({length:a.n},(_,j)=>`<td class="num">${fmt(x.v[j],d)}</td>`).join('')}${a.n>1?`<td class="num">${fmt(x.mean,d+1)}</td>`:''}${hasR?`<td class="num">${fmt(x.rng,d)}</td>`:''}${a.zcol?`<td class="num"><span class="zc ${cls}">${fmt(x.z,2)}</span></td>`:''}<td>${esc(x.hit.join(', '))}</td><td>${x.st==='ok'?'<b style="color:var(--ok)">OK</b>':x.st==='none'?'–':pill(x.st)}${x.hit.length&&!r.logged?` <button class="link" data-act="rlog" data-id="${esc(r.id)}">Registrér</button>`:''}</td><td><input data-rc="${esc(r.id)}" id="rc-${esc(r.id)}" value="${esc(r.cmt||'')}" aria-label="Kommentar til kørsel ${esc(r.no)}" style="min-height:28px;font-size:13px"></td><td><button class="btn sm" data-act="delR" data-id="${esc(r.id)}" aria-label="Slet kørsel ${esc(r.no)}" title="Slet kørsel">×</button></td></tr>`}).join('');
  return `<div class="xl" style="display:flex;flex-direction:column;gap:20px">
  <div class="sheets" role="toolbar" aria-label="Vælg analyt">${A.map(x=>`<button data-act="kort" data-id="${esc(x.id)}" aria-pressed="${x.id===a.id}">${esc(sheetName(x))}</button>`).join('')}</div>
- <div class="head"><div><h1>${esc(a.name)} · ${esc(CHARTS[a.chart]?.[0])}</h1><p>${['Enkelt','Dobbelt','Tripel'][a.n-1]||a.n+'-dobbelt'}bestemmelse · ${a.lim==='calc'?'Beregnede grænser':'Fast target'} · Regler: ${esc(rulesTxt)}</p></div>
+ <div class="head"><div><h1>${esc(a.name)} · ${esc(CHARTS[a.chart]?.[0])}</h1><p>${['Enkelt','Dobbelt','Tripel'][a.n-1]||a.n+'-dobbelt'}bestemmelse · ${calcOpt(a).ms?'Beregnede grænser':'Fast target'} · Regler: ${esc(rulesTxt)}</p></div>
   ${l?`<span class="pill ${l.st==='none'?'':l.st}" style="font-size:13px;padding:6px 12px;border-radius:4px">Seneste kørsel (${esc(l.r.no)}): ${esc(ST[l.st])}${l.hit.length?' · '+esc(l.hit.join(', ')):''}</span>`:''}</div>
  <div class="kvs">
   <table class="kv"><tbody><tr><th>Analyt</th><td>${esc(a.name)}</td></tr><tr><th>Enhed</th><td>${esc(a.unit)||'–'}</td></tr><tr><th>Kontrol-lot</th><td>${esc(a.lot)||'–'}</td></tr><tr><th>Bestemmelser pr. kørsel</th><td>${esc(a.n)}</td></tr></tbody></table>
-  <table class="kv"><tbody><tr><th>Target middelværdi</th><td class="y">${L?fmt(L.m,L.calc?d+1:d):'–'}</td></tr><tr><th>Target SD</th><td class="y">${L?fmt(L.s,L.calc?d+2:d):'–'}</td></tr><tr><th>±2 SD</th><td>${L?fmt(L.m-2*L.s,d)+' – '+fmt(L.m+2*L.s,d):'–'}</td></tr><tr><th>±3 SD</th><td>${L?fmt(L.m-3*L.s,d)+' – '+fmt(L.m+3*L.s,d):'–'}</td></tr></tbody></table>
+  <table class="kv"><tbody><tr><th>Target middelværdi</th><td class="y">${L?fmt(L.m,L.calc?d+1:d):'–'}</td></tr><tr><th>Target SD${L?.tot?' (total)':''}</th><td class="y">${L?fmt(L.s,L.calc?d+2:d):'–'}</td></tr><tr><th>±2 SD</th><td>${L?fmt(L.m-2*L.s,d)+' – '+fmt(L.m+2*L.s,d):'–'}</td></tr><tr><th>±3 SD</th><td>${L?fmt(L.m-3*L.s,d)+' – '+fmt(L.m+3*L.s,d):'–'}</td></tr>${calcOpt(a).cv?`<tr><th>CV (target)</th><td>${isFinite(cvOf(L))?fmt(cvOf(L),1)+' %':'–'}</td></tr>`:''}${hasR&&isFinite(rlimOf(a,runsOf(a.id)))?`<tr><th>Range-grænse</th><td>${fmt(rlimOf(a,runsOf(a.id)),d+1)}</td></tr>`:''}</tbody></table>
   <table class="kv"><tbody><tr><th>Kørsler / resultater</th><td>${o.length} / ${o.reduce((s,x)=>s+x.v.length,0)}</td></tr><tr><th>Observeret middel · SD</th><td>${fmt(om,d+1)||'–'} · ${fmt(os,d+1)||'–'}</td></tr><tr><th>Observeret CV</th><td>${isFinite(os/om)?fmt(os/om*100,1)+' %':'–'}</td></tr><tr><th>${sec.sym} · kontrolgrænse</th><td>${isFinite(sec.bar)?fmt(sec.bar,d+1)+' · '+fmt(sec.ucl,d+1):'–'}</td></tr></tbody></table>
  </div>
- <p class="hint">${a.lim==='calc'?`Grænserne er beregnet ud fra de første ${esc(a.calcN)} kørsler.`:'Grænserne rettes under Analytter og regler.'} <button class="link" data-act="edit" data-id="${esc(a.id)}">Redigér analyt</button></p>
+ <p class="hint">${a.lim==='calc'?`Beregnet ud fra de første ${esc(a.calcN||20)} kørsler: ${esc(calcNames(a).join(', '))}.`:'Grænserne rettes under Analytter og regler.'} <button class="link" data-act="edit" data-id="${esc(a.id)}">Redigér analyt</button></p>
  <figure><figcaption>${esc(CHARTS[a.chart]?.[0])} — ${a.n>1?'middelværdi':'værdi'} pr. kørsel${a.unit?' ('+esc(a.unit)+')':''}<span class="leg"><span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="#0F6CBD"/></svg>${a.n>1?'Middelværdi':'Resultat'}</span>${a.each&&a.n>1?'<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="3.5" fill="none" stroke="#8A8A8A" stroke-width="1.3"/></svg>Enkeltbestemmelse</span>':''}<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#C69200"/></svg>Advarsel</span><span><svg width="12" height="12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" fill="#C4314B"/></svg>Afvist</span></span></figcaption>
   <div class="cbox" data-chart="lj" data-id="${esc(a.id)}"></div></figure>
- ${secOn?`<figure><figcaption>${esc(sec.lab)}${a.unit?' ('+esc(a.unit)+')':''}</figcaption><div class="cbox" data-chart="sec" data-id="${esc(a.id)}"></div><span class="hint">Kontrolgrænse = ${fmt(sec.f,3)} · ${esc(sec.sym)}</span></figure>`:''}
+ ${secOn?`<figure><figcaption>${esc(sec.lab)}${a.unit?' ('+esc(a.unit)+')':''}</figcaption><div class="cbox" data-chart="sec" data-id="${esc(a.id)}"></div><span class="hint">Kontrolgrænse = ${fmt(sec.f,3)} · ${esc(sec.sym)}${sec.first?` af de første ${esc(a.calcN||20)} kørsler`:''}</span></figure>`:''}
  <div class="sec"><div class="row" style="justify-content:space-between"><h2 style="color:var(--xl);font-weight:700">Resultater</h2><span class="hint">Nye kørsler fra QC-input og import lægges i næste række.</span></div>
  ${o.length?`<div class="scroll card"><table class="dt" style="min-width:${720+a.n*80}px"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`:'<p class="empty card">Ingen kørsler endnu. <a href="#input">Indtast dagens kørsel</a>.</p>'}</div>
  </div>`;
@@ -776,7 +820,7 @@ function vKort(){
 /* ---------- charts ---------- */
 function ljSVG(a,ev,w,mini){
  const{L,out}=ev,d=a.dec??2;
- if(!L)return `<p class="empty">${a.lim==='calc'?'Grænserne beregnes, når der er mindst 2 kørsler.':'Ingen kontrolgrænser. Angiv middelværdi og SD under Analytter og regler.'}</p>`;
+ if(!L)return `<p class="empty">${calcOpt(a).ms?'Grænserne beregnes, når der er mindst 2 kørsler.':'Ingen kontrolgrænser. Angiv middelværdi og SD under Analytter og regler.'}</p>`;
  const O=mini?out.slice(-30):out;
  if(!O.length)return `<p class="empty">Ingen kørsler endnu.</p>`;
  const h=mini?84:Math.round(Math.max(220,Math.min(360,w*.34))),pl=mini?2:56,pr=mini?2:36,pt=mini?4:10,pb=mini?4:24;
@@ -2101,7 +2145,7 @@ function buildXlsx(opt={}){
   const name=S_.name,sw=sheetW(X.len),cfs=[],dvs=[],names=[],q=`'${name.replace(/'/g,"''")}'`;let pr=1,anchors='',drels='',nch=0;
   const P=()=>pr++;
   const sR=S_.list[0],R=sR.rules||{},on=k=>R[k]&&R[k].on;
-  sw.set(8,0,`${CHARTS[sR.chart]?.[0]} · ${+sR.n||1} bestemmelse(r) pr. kørsel · ${sR.lim==='calc'?'grænser beregnet af de første '+sR.calcN+' kørsler':'fast target'} · Regler: ${RULES.filter(([k])=>on(k)).map(([k])=>k+(R[k].act==='rej'?' afvis':' advarsel')).join(', ')||'ingen'} · Target, SD${(+sR.n||1)>1?' og range-grænse':''} (gule felter) kan rettes · Nye kørsler ${withVba?'indtastes med knappen "Indtast QC-resultater" eller ':''}skrives direkte i tabellen`,st(4,0,0,0));
+  sw.set(8,0,`${CHARTS[sR.chart]?.[0]} · ${+sR.n||1} bestemmelse(r) pr. kørsel · ${sR.lim==='calc'&&(calcOpt(sR).ms||+sR.n>1)?calcNames(sR).filter(x=>x!=='grænse for glidende range').join(', ')+' beregnet af de første '+(sR.calcN||20)+' kørsler'+(calcOpt(sR).ms?'':', fast target'):'fast target'} · Regler: ${RULES.filter(([k])=>on(k)).map(([k])=>k+(R[k].act==='rej'?' afvis':' advarsel')).join(', ')||'ingen'} · Target, SD${(+sR.n||1)>1?' og range-grænse':''} (gule felter) kan rettes · Nye kørsler ${withVba?'indtastes med knappen "Indtast QC-resultater" eller ':''}skrives direkte i tabellen`,st(4,0,0,0));
   const hideCols=[];
   S_.list.forEach(a=>{
    const ev=EV[a.id],O=ev.out,L=ev.L,d=a.dec??2,sec=secData(a,ev),g=G[a.id];
@@ -2113,7 +2157,8 @@ function buildXlsx(opt={}){
    sw.set(3,b+1,'Lot',lab);sw.set(3,b+2,a.lot||'',val);sw.set(4,b+1,'Enhed',lab);sw.set(4,b+2,a.unit||'',val);sw.set(5,b+1,'Niveau',lab);sw.set(5,b+2,a.level||'',val);
    sw.set(3,b+4,'Target (x̄)',lab);sw.set(3,b+5,L?L.m:null,yel);
    sw.set(4,b+4,'SD',lab);sw.set(4,b+5,L?L.s:null,yel);
-   const rl=num(a.rlim);if(n>1){sw.set(5,b+4,'Range-grænse',lab);sw.set(5,b+5,isFinite(rl)?rl:null,yel)}
+   const rl=rlimOf(a,runsOf(a.id));if(calcOpt(a).cv){sw.set(6,b+4,'CV %',lab);sw.set(6,b+5,isFinite(cvOf(L))?cvOf(L):null,st(0,LVT[g.k%4],NF.d1),`IFERROR(IF(OR(${T}<=0,${SD}=""),"",${SD}/${T}*100),"")`)}
+   if(n>1){sw.set(5,b+4,'Range-grænse',lab);sw.set(5,b+5,isFinite(rl)?rl:null,yel)}
    sw.set(3,tb,'',lab);sw.set(3,tb+1,'(−SD)',lab);sw.set(3,tb+2,'(+SD)',lab);
    [[2,4],[3,5]].forEach(([m,r])=>{sw.set(r,tb,'± '+m+' SD',lab);sw.set(r,tb+1,L?L.m-m*L.s:null,num_,`IF(${SD}="","",${T}-${m}*${SD})`);sw.set(r,tb+2,L?L.m+m*L.s:null,num_,`IF(${SD}="","",${T}+${m}*${SD})`)});
    // table header
@@ -2427,6 +2472,10 @@ main.addEventListener('input',e=>{
  if(t.dataset.c){inp.cmt[t.dataset.c]=t.value;return}
  if(t.dataset.i){inp[t.dataset.i]=t.value;return}
 });
+// the calculation menu: remember that it is open across renders, close it on a click outside or Escape
+main.addEventListener('toggle',e=>{if(e.target.id==='calcdd')cur.dd=e.target.open},true);
+document.addEventListener('pointerdown',e=>{const d=$('#calcdd');if(d&&d.open&&!d.contains(e.target)){d.open=false;cur.dd=false}});
+document.addEventListener('keydown',e=>{const d=$('#calcdd');if(e.key==='Escape'&&d&&d.open){d.open=false;cur.dd=false;d.querySelector('summary').focus()}});
 main.addEventListener('change',e=>{
  const t=e.target;
  if((t.dataset.f||t.dataset.cf)&&(t.type==='radio'||t.tagName==='SELECT'||t.type==='checkbox'))return setField(t);
