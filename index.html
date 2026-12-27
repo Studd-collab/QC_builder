@@ -13,7 +13,7 @@
 --line:light-dark(#E0E0E0,#3a3b3e);--line2:light-dark(#EDEDED,#323336);--acc:light-dark(#0F6CBD,#5AA9EA);--acc-ink:light-dark(#fff,#0b1a26);--acc-bg:light-dark(#EBF3FC,#1b2f42);--sel:light-dark(#E4E6E8,#303236);
 --ok:light-dark(#1E6B34,#86d9a0);--ok-bg:light-dark(#E6F4EA,#1c3324);--warn:light-dark(#6B4E00,#f3d27a);--warn-bg:light-dark(#FFF4CE,#3a3115);--warn-m:#C69200;
 --rej:light-dark(#A4262C,#ff9da4);--rej-bg:light-dark(#FDE7E9,#45201f);--rej-m:#C4314B;--off-bg:light-dark(#F0F0F0,#333437);
---xl:light-dark(#1F4E79,#9cc3e6);--xlh:light-dark(#1F4E79,#24476a);--in-bg:light-dark(#FFFBEA,#332d17);--in-bd:light-dark(#C9A82D,#9c8130);--grid:light-dark(#BDBDBD,#55575b);--axis:light-dark(#424242,#c9cbce)}
+--base-bg:light-dark(#D3D9E0,#3d4855);--xl:light-dark(#1F4E79,#9cc3e6);--xlh:light-dark(#1F4E79,#24476a);--in-bg:light-dark(#FFFBEA,#332d17);--in-bd:light-dark(#C9A82D,#9c8130);--grid:light-dark(#BDBDBD,#55575b);--axis:light-dark(#424242,#c9cbce)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -96,8 +96,13 @@ tr.on td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 .pill.ok{background:var(--ok-bg);color:var(--ok)}
 .pill.warn{background:var(--warn-bg);color:var(--warn)}
 .pill.rej{background:var(--rej-bg);color:var(--rej)}
+/* runs the limits are calculated from: darker; a rule break keeps its colour, but the run number stays dark */
+tr.r-base td,.swb{background:var(--base-bg)}
 tr.r-warn td{background:var(--warn-bg)}
 tr.r-rej td{background:var(--rej-bg)}
+tr.r-base td:first-child{background:var(--base-bg);font-weight:700}
+tr.r-last td{border-bottom:2px solid var(--xl)}
+.swb{display:inline-block;width:14px;height:14px;border:1px solid var(--line);border-radius:3px;vertical-align:-2px;margin-right:6px}
 .zc.warn{color:var(--warn);font-weight:700}.zc.rej{color:var(--rej);font-weight:700}
 
 label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}
@@ -344,7 +349,7 @@ const zr9=x=>Math.round(x*1e9)/1e9;
 // a limit is reached at or beyond t SD; for t=0 (10x) it means strictly on that side of the mean
 const geT=(x,t)=>t>0?x>=t:x>0;
 function evalRuns(a,runs){
- const L=limitsOf(a,runs),out=[],R=a.rules||{},on=k=>R[k]&&R[k].on;
+ const L=limitsOf(a,runs),nBase=a.lim==='calc'?+a.calcN||20:0,out=[],R=a.rules||{},on=k=>R[k]&&R[k].on;
  runs.forEach((r,i)=>{
   const v=vals(r),mean=avg(v),rng=v.length>1?Math.max(...v)-Math.min(...v):null,s=v.length>1?sdv(v):null;
   const z=L&&isFinite(mean)?zr9((mean-L.m)/L.s):NaN;
@@ -368,7 +373,7 @@ function evalRuns(a,runs){
   hit.sort((x,y)=>(R[y].act==='rej')-(R[x].act==='rej'));
   let st=L&&isFinite(z)?'ok':'none';
   hit.forEach(k=>{if(R[k].act==='rej')st='rej';else if(st!=='rej')st='warn'});
-  out.push({r,v,mean,rng,s,z,zv,mr,hit,st});
+  out.push({r,v,mean,rng,s,z,zv,mr,hit,st,base:i<nBase&&isFinite(mean)});
  });
  return{L,out};
 }
@@ -797,8 +802,9 @@ function vKort(){
  const rulesTxt=RULES.filter(([k])=>a.rules?.[k]?.on).map(([k])=>`${k} ${a.rules[k].act==='rej'?'X':'A'}`).join(', ')||'ingen';
  const hasR=+a.n>1,secOn=a.rchart;
  const head=`<tr><th>Kørsel</th><th>Dato</th><th>Init.</th>${Array.from({length:a.n},(_,j)=>`<th class="num">Best. ${j+1}</th>`).join('')}${a.n>1?'<th class="num">Middel</th>':''}${hasR?'<th class="num">Range</th>':''}${a.zcol?'<th class="num">z-score</th>':''}<th>Regel</th><th>Status</th><th style="min-width:220px">Kommentar / korrigerende handling</th><th><span class="sr" style="position:absolute;left:-9999px">Slet</span></th></tr>`;
+ const nb=o.filter(x=>x.base).length,lastB=o.findLast(x=>x.base);
  const rows=o.map(x=>{const cls=x.st==='rej'||x.st==='warn'?x.st:'';const r=x.r;
-  return `<tr class="${cls?'r-'+cls:''}"><td>${esc(r.no)}</td><td>${esc(dDK(r.date))}</td><td>${esc(r.init)}</td>${Array.from({length:a.n},(_,j)=>`<td class="num">${fmt(x.v[j],d)}</td>`).join('')}${a.n>1?`<td class="num">${fmt(x.mean,d+1)}</td>`:''}${hasR?`<td class="num">${fmt(x.rng,d)}</td>`:''}${a.zcol?`<td class="num"><span class="zc ${cls}">${fmt(x.z,2)}</span></td>`:''}<td>${esc(x.hit.join(', '))}</td><td>${x.st==='ok'?'<b style="color:var(--ok)">OK</b>':x.st==='none'?'–':pill(x.st)}${x.hit.length&&!r.logged?` <button class="link" data-act="rlog" data-id="${esc(r.id)}">Registrér</button>`:''}</td><td><input data-rc="${esc(r.id)}" id="rc-${esc(r.id)}" value="${esc(r.cmt||'')}" aria-label="Kommentar til kørsel ${esc(r.no)}" style="min-height:28px;font-size:13px"></td><td><button class="btn sm" data-act="delR" data-id="${esc(r.id)}" aria-label="Slet kørsel ${esc(r.no)}" title="Slet kørsel">×</button></td></tr>`}).join('');
+  return `<tr class="${cls?'r-'+cls:''}${x.base?' r-base':''}${x===lastB&&nb<o.length?' r-last':''}"><td>${esc(r.no)}</td><td>${esc(dDK(r.date))}</td><td>${esc(r.init)}</td>${Array.from({length:a.n},(_,j)=>`<td class="num">${fmt(x.v[j],d)}</td>`).join('')}${a.n>1?`<td class="num">${fmt(x.mean,d+1)}</td>`:''}${hasR?`<td class="num">${fmt(x.rng,d)}</td>`:''}${a.zcol?`<td class="num"><span class="zc ${cls}">${fmt(x.z,2)}</span></td>`:''}<td>${esc(x.hit.join(', '))}</td><td>${x.st==='ok'?'<b style="color:var(--ok)">OK</b>':x.st==='none'?'–':pill(x.st)}${x.hit.length&&!r.logged?` <button class="link" data-act="rlog" data-id="${esc(r.id)}">Registrér</button>`:''}</td><td><input data-rc="${esc(r.id)}" id="rc-${esc(r.id)}" value="${esc(r.cmt||'')}" aria-label="Kommentar til kørsel ${esc(r.no)}" style="min-height:28px;font-size:13px"></td><td><button class="btn sm" data-act="delR" data-id="${esc(r.id)}" aria-label="Slet kørsel ${esc(r.no)}" title="Slet kørsel">×</button></td></tr>`}).join('');
  return `<div class="xl" style="display:flex;flex-direction:column;gap:20px">
  <div class="sheets" role="toolbar" aria-label="Vælg analyt">${A.map(x=>`<button data-act="kort" data-id="${esc(x.id)}" aria-pressed="${x.id===a.id}">${esc(sheetName(x))}</button>`).join('')}</div>
  <div class="head"><div><h1>${esc(a.name)} · ${esc(CHARTS[a.chart]?.[0])}</h1><p>${['Enkelt','Dobbelt','Tripel'][a.n-1]||a.n+'-dobbelt'}bestemmelse · ${calcOpt(a).ms?'Beregnede grænser':'Fast target'} · Regler: ${esc(rulesTxt)}</p></div>
@@ -813,6 +819,7 @@ function vKort(){
   <div class="cbox" data-chart="lj" data-id="${esc(a.id)}"></div></figure>
  ${secOn?`<figure><figcaption>${esc(sec.lab)}${a.unit?' ('+esc(a.unit)+')':''}</figcaption><div class="cbox" data-chart="sec" data-id="${esc(a.id)}"></div><span class="hint">Kontrolgrænse = ${fmt(sec.f,3)} · ${esc(sec.sym)}${sec.first?` af de første ${esc(a.calcN||20)} kørsler`:''}</span></figure>`:''}
  <div class="sec"><div class="row" style="justify-content:space-between"><h2 style="color:var(--xl);font-weight:700">Resultater</h2><span class="hint">Nye kørsler fra QC-input og import lægges i næste række.</span></div>
+ ${nb?`<p class="hint"><span class="swb"></span><b>Indkøring</b> – ${nb<(+a.calcN||20)?`${nb} af ${esc(a.calcN||20)} kørsler, som grænserne beregnes af. Grænserne er foreløbige, indtil alle er med.`:`de første ${nb} kørsler, som grænserne er beregnet af. Resten er driftskørsler.`}</p>`:''}
  ${o.length?`<div class="scroll card"><table class="dt" style="min-width:${720+a.n*80}px"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`:'<p class="empty card">Ingen kørsler endnu. <a href="#input">Indtast dagens kørsel</a>.</p>'}</div>
  </div>`;
 }
@@ -1024,7 +1031,7 @@ function styler(){
  const st=(font=0,fill=0,nf=0,border=1,wrap=false)=>{const k=[font,fill,nf,border,wrap].join();if(memo[k]!=null)return memo[k];meta[xfs.length]=[font,nf];
   xfs.push(`<xf numFmtId="${nf}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0"${nf?' applyNumberFormat="1"':''}${font?' applyFont="1"':''}${fill?' applyFill="1"':''}${border?' applyBorder="1"':''}${wrap?' applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>':'/>'}`);return memo[k]=xfs.length-1};
  const xml=()=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="5"><numFmt numFmtId="168" formatCode="hh:mm"/><numFmt numFmtId="164" formatCode="dd\\-mm\\-yyyy"/><numFmt numFmtId="165" formatCode="0.0"/><numFmt numFmtId="166" formatCode="0.000"/><numFmt numFmtId="167" formatCode="0.0000"/></numFmts><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right><top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="7"><dxf><font><color rgb="FFFFFFFF"/></font></dxf><dxf><font><b/><color rgb="FF6B4E00"/></font><fill><patternFill><bgColor rgb="FFFFF4CE"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FFA4262C"/></font><fill><patternFill><bgColor rgb="FFFDE7E9"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FF1E6B34"/></font></dxf><dxf><fill><patternFill><bgColor rgb="FF00B050"/></patternFill></fill></dxf><dxf><fill><patternFill><bgColor rgb="FFFFFF00"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FFFFFFFF"/></font><fill><patternFill><bgColor rgb="FFFF0000"/></patternFill></fill></dxf></dxfs></styleSheet>`;
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="5"><numFmt numFmtId="168" formatCode="hh:mm"/><numFmt numFmtId="164" formatCode="dd\\-mm\\-yyyy"/><numFmt numFmtId="165" formatCode="0.0"/><numFmt numFmtId="166" formatCode="0.000"/><numFmt numFmtId="167" formatCode="0.0000"/></numFmts><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right><top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="8"><dxf><font><color rgb="FFFFFFFF"/></font></dxf><dxf><font><b/><color rgb="FF6B4E00"/></font><fill><patternFill><bgColor rgb="FFFFF4CE"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FFA4262C"/></font><fill><patternFill><bgColor rgb="FFFDE7E9"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FF1E6B34"/></font></dxf><dxf><fill><patternFill><bgColor rgb="FF00B050"/></patternFill></fill></dxf><dxf><fill><patternFill><bgColor rgb="FFFFFF00"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FFFFFFFF"/></font><fill><patternFill><bgColor rgb="FFFF0000"/></patternFill></fill></dxf><dxf><fill><patternFill><bgColor rgb="FFBFC5CE"/></patternFill></fill></dxf></dxfs></styleSheet>`;
  return{st,F,NF,xml,len};
 }
 function sheetW(len){
@@ -2170,7 +2177,7 @@ function buildXlsx(opt={}){
    H.push([cRule,'Regel'],[cSt,'Status'],[cC,'Kommentar']);
    H.forEach(([c,h])=>sw.set(hr,c,h,hd));
    // hidden helper columns for the charts and the rules
-   ['x̄','+2 SD','−2 SD','+3 SD','−3 SD',sec.key,sec.sym,'Grænse','Advarsel','Afvist','Over grænse','Række','Bånd bund','Bånd SD','z (x̄)','x̄ (kort)','Kørsel (kort)','Rød zone under','Grøn zone','Rød zone over'].forEach((h,i)=>{sw.set(hr,cH+i,h,st(4));hideCols.push(cH+i)});
+   ['x̄','+2 SD','−2 SD','+3 SD','−3 SD',sec.key,sec.sym,'Grænse','Advarsel','Afvist','Over grænse','Indkøring','Bånd bund','Bånd SD','z (x̄)','x̄ (kort)','Kørsel (kort)','Rød zone under','Grøn zone','Rød zone over'].forEach((h,i)=>{sw.set(hr,cH+i,h,st(4));hideCols.push(cH+i)});
    const M=colL(cM),Zm=colL(cH+14),Rc=cR>=0?colL(cR):'',StC=colL(cSt),SC=colL(cH+5),UC=colL(cH+7),IX=colL(cH+11),No=colL(cNo),Ac=`$${No}$${r0}:$${No}$${rE}`;
    const hs=st(4,0,nfD(d+1)),sNo=st(0,F.grey),sDt=st(0,0,NF.date),sTi=st(0,0,NF.time),sT=st(0),sV=st(0,0,nfD(d)),sM=st(1,F.grey,nfD(d+1)),sZ=st(0,0,NF.d1),sC=st(0,0,0,1,true),sSt=st(1);
    // rules on the run mean (helper column) and on every single determination z, read in run order across rows
@@ -2225,6 +2232,8 @@ function buildXlsx(opt={}){
     for(let j=0;j<n;j++)sw.set(r,cB+j,o.v[j]??null,sV);
     calc(r,o);
     const hT=o.hit.join(', '),sTx=s==='ok'?'OK':ST[s]||'';
+    // 1 = the limits were calculated from this run; turns empty when the row's data are deleted, so a reused sheet has no dark rows
+    if(o.base)sw.set(r,cH+11,1,hs,keep?`IF(${keep},1,"")`:`IF(COUNT(${rngOf(r)})=0,"",1)`);
     sw.set(r,cRule,hT,sT,keep?`IF(${keep},${xq(hT)},${fR})`:null);sw.set(r,cSt,sTx,sSt,keep?`IF(${keep},${xq(sTx)},${fS})`:null);sw.set(r,cC,o.r.cmt||'',sC);
    });
    // rows for new runs: date, time, initials, determinations and comment are typed (by the input window or by hand); the rest is formulas
@@ -2245,8 +2254,14 @@ function buildXlsx(opt={}){
    const zc=colL(cZ)+r0;
    cfs.push(`<conditionalFormatting sqref="${colL(cZ)}${r0}:${colL(cZ+n-1)}${rE}"><cfRule type="expression" dxfId="6" priority="${P()}"><formula>AND(ISNUMBER(${zc}),ABS(${zc})&gt;=3)</formula></cfRule><cfRule type="expression" dxfId="5" priority="${P()}"><formula>AND(ISNUMBER(${zc}),ABS(${zc})&gt;=2)</formula></cfRule><cfRule type="expression" dxfId="4" priority="${P()}"><formula>ISNUMBER(${zc})</formula></cfRule></conditionalFormatting>`);
    if(n>1){const rc=Rc+r0;cfs.push(`<conditionalFormatting sqref="${Rc}${r0}:${Rc}${rE}"><cfRule type="expression" dxfId="6" priority="${P()}"><formula>AND(ISNUMBER(${rc}),ISNUMBER(${RL}),${rc}&gt;=${RL})</formula></cfRule><cfRule type="expression" dxfId="4" priority="${P()}"><formula>AND(ISNUMBER(${rc}),ISNUMBER(${RL}))</formula></cfRule></conditionalFormatting>`)}
+   // runs the limits were calculated from are darker: always the run number, the rest of the row below the status colours
+   const hasB=O.some(o=>o.base),bRule=()=>`<cfRule type="expression" dxfId="7" priority="${P()}"><formula>$${IX}${r0}=1</formula></cfRule>`;
+   if(hasB){cfs.push(`<conditionalFormatting sqref="${No}${r0}:${No}${rE}">${bRule()}</conditionalFormatting>`);
+    const nB=`COUNT($${IX}$${r0}:$${IX}$${rE})`,tB='Indkøring (grundlag for beregningen)';for(let c=b+4;c<end;c++)sw.set(7,c,c===b+4?tB:'',st(0,0,0,0),c===b+4?`IF(${nB}=0,"","${tB}")`:undefined);sw.merge(7,b+4,end-1);
+    cfs.push(`<conditionalFormatting sqref="${colL(b+4)}7:${colL(end-1)}7"><cfRule type="expression" dxfId="7" priority="${P()}"><formula>${nB}&gt;0</formula></cfRule></conditionalFormatting>`)}
    const sc=`$${StC}${r0}`,stRules=`<cfRule type="expression" dxfId="2" priority="${P()}"><formula>${sc}="Afvist"</formula></cfRule><cfRule type="expression" dxfId="1" priority="${P()}"><formula>${sc}="Advarsel"</formula></cfRule>`;
    cfs.push(`<conditionalFormatting sqref="${rowColor?`${colL(cNo)}${r0}:${colL(n>1?cM:cB)}${rE} `:''}${colL(cRule)}${r0}:${colL(cC)}${rE}">${stRules}</conditionalFormatting>`);
+   if(hasB)cfs.push(`<conditionalFormatting sqref="${colL(cD)}${r0}:${colL(cC)}${rE}">${bRule()}</conditionalFormatting>`);
    // the Shewhart chart with coloured SD bands: at least WIN runs wide from the start, so target and SD lines show before any data
    if(L){
     const WIN=20,dyn=c=>`OFFSET(${q}!$${colL(c)}$${r0},0,0,MAX(${WIN},COUNT(${q}!${Ac})),1)`,nm=s=>`QC_${k}_${s}`;
