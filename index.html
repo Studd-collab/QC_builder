@@ -2217,13 +2217,18 @@ function explainXml(A,X,{withOv,withLog,withVba,rowColor}){
  if(anyCalc)row('Mørkegrå','Indkøring: de kørsler, som grænserne er beregnet ud fra. Resten er driftskørsler. Ved regelbrud er kun kørselsnummeret mørkegråt.','',null,st(1,F.base,0,1,true));
 
  // rules: only those that are on in at least one setup (R-4s needs two determinations)
- // setups with different rules are split into their analytes, or analytes and levels
- const sameR=l=>l.every(a=>rulesText(a.rules)===rulesText(l[0].rules)),rs=sets.flatMap(x=>sameR(x.L)?[x]:[...new Set(x.L.map(a=>a.cid))].flatMap(c=>{const l=x.L.filter(a=>a.cid===c);return sameR(l)?[{s:l[0],n:x.n,name:l[0].comp}]:l.map(a=>({s:a,n:x.n,name:a.name}))}));
- const isOn=(x,k)=>!!x.s.rules?.[k]?.on&&(k!=='R-4s'||x.n>1),used=RULES.filter(([k])=>rs.some(x=>isOn(x,k)));
+ const isOn=(a,k)=>!!a.rules?.[k]?.on&&(k!=='R-4s'||(+a.n||1)>1),actOf=(a,k)=>!isOn(a,k)?'Ikke i brug':a.rules[k].act==='rej'?'Afvis':'Advarsel',used=RULES.filter(([k])=>A.some(a=>isOn(a,k)));
  const EQ={'1-2s':'|z| ≥ 2   (vises ikke, når 1-3s også er brudt)','1-3s':'|z| ≥ 3','2-2s':'z ≥ 2 to gange i træk   eller   z ≤ −2 to gange i træk','R-4s':'R / SD ≥ 4','4-1s':'z ≥ 1 fire gange i træk   eller   z ≤ −1 fire gange i træk','10x':'z > 0 ti gange i træk   eller   z < 0 ti gange i træk'};
  if(used.length){sec('Regler',['Regel','Udløses når',lN,'Handling']);
-  used.forEach(([k,d])=>{const g=[['Advarsel',rs.filter(x=>isOn(x,k)&&x.s.rules[k].act!=='rej')],['Afvis',rs.filter(x=>isOn(x,k)&&x.s.rules[k].act==='rej')],['Ikke i brug',rs.filter(x=>!isOn(x,k))]].filter(x=>x[1].length);
-   row(k,d+'.',EQ[k]||'',g.length===1?g[0][0]:g.map(([t,l])=>t+': '+names(l)).join('\n'))})}
+  used.forEach(([k,d])=>{const v=[...new Set(A.map(a=>actOf(a,k)))];row(k,d+'.',EQ[k]||'',v.length===1?v[0]:'Forskellig, se tabellen herunder')})}
+ // which rules each analyte has: one row per analyte; its levels share the row when their rules are the same
+ {const L=[];sets.forEach(x=>[...new Set(x.L.map(a=>a.cid))].forEach(c=>{const g={};x.L.filter(a=>a.cid===c).forEach(a=>{const t=RULES.map(([k])=>actOf(a,k)).join();(g[t]||(g[t]=[])).push(a)});
+   Object.values(g).forEach(l=>L.push({a:l[0],set:x.name,t:l[0].level?`${l[0].comp} – ${l.map(a=>a.level).join(', ')}`:l[0].name}))}));
+  const R=RULES.map(([k])=>k),of=(a,w)=>R.filter(k=>actOf(a,k)===w).join(', ')||'–',fl=(t,f)=>st(0,t==='–'?0:f,0,1,true);
+  sec('QC-regler for hver analyt',['Analyt og niveau','Afvis','Advarsel','Ikke i brug']);
+  L.forEach(({a,set,t})=>{const j=of(a,'Afvis'),v=of(a,'Advarsel');
+   // the same analyte name in two setups: add the setup's name
+   w.set(r,0,L.some(y=>y.t===t&&y.a.setId!==a.setId)?`${t} (${set})`:t,c0);w.set(r,1,j,fl(j,F.rej));w.set(r,2,v,fl(v,F.warn));w.set(r,3,of(a,'Ikke i brug'),c1);r++})}
 
  // calculated limits: one section per number of runs; each equation is written once and names its setups when it does not apply to all of them
  const seq=(q,N,f,sep)=>N<4?Array.from({length:N},(_,i)=>f(q+sub(i+1))).join(' + '):f(q+sub(1))+sep+f(q+sub(N)),sum=(q,N)=>seq(q,N,x=>x,` + ${q}${sub(2)} + … + `),sq=(q,N)=>`√( [ ${seq(q,N,x=>`(${x} − Target)²`,' + … + ')} ] / (${N} − 1) )`;
