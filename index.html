@@ -121,6 +121,27 @@ input[type=radio],input[type=checkbox]{accent-color:var(--acc);margin:0;width:16
 .sec>b,legend{font-size:14px;font-weight:600;padding:0}
 fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#rmx{container-type:inline-size}
+.rmx{table-layout:fixed}
+.rmx th,.rmx td{padding:8px 3px}
+.rmx th{text-align:center}
+.rmx th:first-child,.rmx td:first-child{width:172px;padding:8px 8px 8px 12px;text-align:left}
+.rmx select{width:100%;margin-top:4px}
+.rmx td+td select{margin:0;appearance:none;background-image:none;padding:0 2px;text-align:center;text-align-last:center;font-size:13px;cursor:pointer}
+.rmx select.warn{background-color:var(--warn-bg)}
+.rmx select.rej{background-color:var(--rej-bg)}
+/* too narrow for one line: name and profile on top, the rules below with their names (three per line when very narrow) */
+@container (max-width:560px){
+ .rmx,.rmx tbody{display:block}
+ .rmx thead{position:absolute;left:-9999px}
+ .rmx tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 4px;padding:10px 12px;border-bottom:1px solid var(--line2)}
+ .rmx tr:last-child{border-bottom:0}
+ .rmx td,.rmx td:first-child{display:block;width:auto;padding:0;border:0;text-align:center}
+ .rmx td:first-child{grid-column:1/-1;text-align:left}
+ .rmx td+td::before{content:attr(data-k);display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+ .rmx td+td select{font-size:12px}
+}
+@container (max-width:350px){.rmx tr{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .opt{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;cursor:pointer;font-size:13px}
 .opt>span:first-child{display:flex;align-items:center;gap:8px;font-weight:600}
 .opt small{font-size:12px;color:var(--mut)}
@@ -310,11 +331,18 @@ function ensureNorm(a){if(!(Array.isArray(a.comps)&&a.comps.length))Object.assig
 const cellKey=(c,l)=>c.id+'_'+l.id;
 const sidOf=(a,c,l)=>a.cells?.[cellKey(c,l)]?.sid||a.id+'.'+c.id+'.'+l.id;
 const serName=(a,c,l)=>{const cn=c.name||a.name||'Analyt';return a.levels.length>1||l.name?cn+' – '+(l.name||'Niveau'):cn};
+// QC rules: shared by the whole setup (a.rules), or own rules per analyte, per level or per analyte and level (a.rmode, a.ruleSets);
+// an analyte or level without its own rules uses the shared ones
+const RMODES={all:'Samme regler for alle',comp:'Forskellige regler pr. analyt',level:'Forskellige regler pr. niveau',cell:'Forskellige regler pr. analyt og niveau'};
+const rmodeOf=a=>RMODES[a.rmode]?a.rmode:'all';
+const rkey=(m,c,l)=>m==='comp'?'c_'+c.id:m==='level'?'l_'+l.id:'x_'+cellKey(c,l);
+const rsetOf=(a,c,l)=>{const m=rmodeOf(a);return(m!=='all'&&a.ruleSets?.[rkey(m,c,l)])||{rules:a.rules,profile:a.profile}};
+const rulesText=R=>RULES.filter(([k])=>R?.[k]?.on).map(([k])=>k+(R[k].act==='rej'?' afvis':' advarsel')).join(', ')||'ingen';
 let serC=null;const dirty=()=>{serC=null};
 function serAll(){
  if(serC)return serC;const list=[],map={};
  setups().forEach(a0=>{const a=norm(a0);a.comps.forEach(c=>a.levels.forEach(l=>{const x=a.cells?.[cellKey(c,l)]||{},id=sidOf(a,c,l);
-  const s={id,setId:a.id,cid:c.id,lid:l.id,grp:a.grp,name:serName(a,c,l),comp:c.name||a.name,level:l.name,unit:c.unit||'',dec:c.dec??2,lot:x.lot||'',mean:x.mean??null,sd:x.sd??null,rlim:x.rlim??null,codes:x.codes||'',chart:a.chart,n:a.n,lim:a.lim,calcN:a.calcN,calcOpt:a.calcOpt,zcol:a.zcol,rchart:a.rchart,each:a.each,rules:a.rules,profile:a.profile};
+  const s={id,setId:a.id,cid:c.id,lid:l.id,grp:a.grp,name:serName(a,c,l),comp:c.name||a.name,level:l.name,unit:c.unit||'',dec:c.dec??2,lot:x.lot||'',mean:x.mean??null,sd:x.sd??null,rlim:x.rlim??null,codes:x.codes||'',chart:a.chart,n:a.n,lim:a.lim,calcN:a.calcN,calcOpt:a.calcOpt,zcol:a.zcol,rchart:a.rchart,each:a.each,...rsetOf(a,c,l)};
   list.push(s);map[id]=s}))});
  return serC={list,map};
 }
@@ -547,6 +575,7 @@ function migrateGroups(){
 function editor(a0){
  const a=norm(a0),calc=a.lim==='calc',ss=serOf(a.id),nRuns=ss.reduce((s,x)=>s+runsOf(x.id).length,0);
  const rr=RULES.map(([k,d])=>{const r=a.rules?.[k]||{on:false,act:'warn'};return `<tr><td><input class="sw" type="checkbox" data-f="ron" data-k="${k}" ${r.on?'checked':''} aria-label="${k} til"></td><td><b>${k}</b></td><td class="sub" style="color:var(--ink)">${d}</td><td><select data-f="ract" data-k="${k}" aria-label="Handling for ${k}" ${r.on?'':'disabled'}><option value="warn"${r.act==='warn'?' selected':''}>Advarsel</option><option value="rej"${r.act==='rej'?' selected':''}>Afvis</option></select></td></tr>`}).join('');
+ const rm=rmodeOf(a),many={all:true,comp:a.comps.length>1,level:a.levels.length>1,cell:a.comps.length>1&&a.levels.length>1},modes=Object.keys(RMODES).filter(m=>many[m]||m===rm);
  const one=a.comps.length===1;
  const comps=a.comps.map(c=>`<tr><td><input data-cf="name" data-ci="${esc(c.id)}" value="${esc(c.name)}" placeholder="${esc(one?a.name:'fx PBG')}" aria-label="Analytnavn" style="min-width:120px"></td><td><input data-cf="unit" data-ci="${esc(c.id)}" value="${esc(c.unit)}" placeholder="fx µmol/L" aria-label="Enhed for ${esc(c.name||a.name)}" style="width:96px"></td><td><select data-cf="dec" data-ci="${esc(c.id)}" aria-label="Decimaler for ${esc(c.name||a.name)}">${[0,1,2,3,4].map(n=>`<option${+(c.dec??2)===n?' selected':''}>${n}</option>`).join('')}</select></td><td>${one?'':`<button class="ico" data-act="cdel" data-id="${esc(c.id)}" title="Fjern analyt" aria-label="Fjern ${esc(c.name||'analyt')}">${BIN}</button>`}</td></tr>`).join('');
  const levels=a.levels.map((l,i)=>`<tr><td><input data-lf="name" data-li="${esc(l.id)}" value="${esc(l.name)}" placeholder="Niveau ${i+1}" aria-label="Navn på niveau ${i+1}"></td><td>${a.levels.length>1?`<button class="ico" data-act="ldel" data-id="${esc(l.id)}" title="Fjern niveau" aria-label="Fjern ${esc(l.name||'niveau')}">${BIN}</button>`:''}</td></tr>`).join('');
@@ -556,7 +585,7 @@ function editor(a0){
   <label class="f span2">Navn (fx ALA/PBG)<input id="f-name" data-f="name" value="${esc(a.name)}"></label>
  </div>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px">
-  <div class="sec"><b>Analytter</b><span class="hint">Alle analytter deler korttype, bestemmelser og regler herunder.</span>
+  <div class="sec"><b>Analytter</b><span class="hint">Alle analytter deler korttype og bestemmelser herunder. QC-reglerne kan være forskellige.</span>
    <div class="box"><table><thead><tr><th>Analyt</th><th>Enhed</th><th>Dec.</th><th><span style="position:absolute;left:-9999px">Fjern</span></th></tr></thead><tbody>${comps}</tbody></table></div>
    <div><button class="btn sm" data-act="cadd">+ Tilføj analyt</button></div></div>
   <div class="sec"><b>Niveauer (koncentrationer)</b><span class="hint">Fx niveau 1 og 2 af kontrolmaterialet.</span>
@@ -584,13 +613,33 @@ function editor(a0){
   <label class="tog"><input class="sw" type="checkbox" data-f="each" ${a.each?'checked':''}>Vis hver bestemmelse</label>
  </div></div>
  <div class="sec"><div class="row" style="justify-content:space-between"><b>QC-regler</b>
-  <label class="row hint">Profil <select id="f-profile" data-f="profile" style="width:auto;min-width:240px">${Object.entries(PROFILES).map(([k,[t]])=>`<option value="${k}"${a.profile===k?' selected':''}>${t}</option>`).join('')}<option value="custom"${a.profile==='custom'?' selected':''}>Brugerdefineret</option></select></label></div>
-  <div class="box scroll"><table><thead><tr><th style="width:56px">Til</th><th style="width:70px">Regel</th><th>Udløses når</th><th style="width:130px">Handling</th></tr></thead><tbody>${rr}</tbody></table></div>
+  ${rm==='all'?`<label class="row hint">Profil <select id="f-profile" data-f="profile" style="width:auto;min-width:240px">${profOpts(a.profile)}</select></label>`:''}</div>
+  ${modes.length>1?`<fieldset><legend style="position:absolute;left:-9999px">Hvem gælder reglerne for?</legend>${modes.map(m=>`<label class="row"><input type="radio" name="rmode" data-f="rmode" value="${m}" ${rm===m?'checked':''}>${RMODES[m]}</label>`).join('')}</fieldset>`:'<span class="hint">Tilføj flere analytter eller niveauer ovenfor, hvis de skal have forskellige regler.</span>'}
+  ${rm==='all'?`<div class="box scroll"><table><thead><tr><th style="width:56px">Til</th><th style="width:70px">Regel</th><th>Udløses når</th><th style="width:130px">Handling</th></tr></thead><tbody>${rr}</tbody></table></div>`:`<div id="rmx" class="sec">${ruleMatrix(a,rm)}</div>`}
  </div>
  <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:16px">
   <span class="hint">${nRuns} ${nRuns===1?'kørsel':'kørsler'} gemt. Ændringer gemmes automatisk.</span>
   <div class="btns"><button class="btn" data-act="kort" data-id="${esc(ss[0]?.id||'')}">Vis kontrolkort</button><button class="btn dang" data-act="delA" data-id="${esc(a.id)}">Slet analyt</button></div>
  </div>`;
+}
+const profOpts=p=>Object.entries(PROFILES).map(([k,[t]])=>`<option value="${k}"${p===k?' selected':''}>${t}</option>`).join('')+`<option value="custom"${p==='custom'?' selected':''}>Brugerdefineret</option>`;
+// one row per analyte and/or level, one column per rule: each cell is off, warning or reject
+const ruleRows=(a,m)=>m==='comp'?a.comps.map(c=>[c,a.levels[0],c.name||a.name]):m==='level'?a.levels.map((l,i)=>[a.comps[0],l,l.name||'Niveau '+(i+1)]):a.comps.flatMap(c=>a.levels.map((l,i)=>[c,l,(c.name||a.name)+' – '+(l.name||'Niveau '+(i+1))]));
+function ruleMatrix(a,m){
+ return `<div class="box scroll"><table class="rmx"><thead><tr><th>${m==='comp'?'Analyt':m==='level'?'Niveau':'Analyt, niveau'} og profil</th>${RULES.map(([k,d])=>`<th title="${d}">${k}</th>`).join('')}</tr></thead><tbody>${ruleRows(a,m).map(([c,l,t])=>{const x=rsetOf(a,c,l),key=esc(rkey(m,c,l));
+  return `<tr><td><b>${esc(t)}</b><select data-f="rprof" data-rk="${key}" aria-label="Profil for ${esc(t)}">${profOpts(x.profile)}</select></td>${RULES.map(([k])=>{const r=x.rules?.[k],v=r?.on?r.act==='rej'?'rej':'warn':'';return `<td data-k="${k}"><select class="${v}" data-f="rcell" data-rk="${key}" data-k="${k}" aria-label="${k} for ${esc(t)}"><option value="">Fra</option><option value="warn"${v==='warn'?' selected':''}>Advarsel</option><option value="rej"${v==='rej'?' selected':''}>Afvis</option></select></td>`}).join('')}</tr>`}).join('')}</tbody></table></div>
+ <span class="hint">${RULES.map(([k,d])=>`<b>${k}:</b> ${d}`).join('. ')}.</span>`;
+}
+// the rule set of one row, created from the rules it uses now the first time it is changed
+function ownRules(a,key){
+ const sets=a.ruleSets||(a.ruleSets={});if(sets[key])return sets[key];
+ const m=rmodeOf(a),row=ruleRows(a,m).find(([c,l])=>rkey(m,c,l)===key);if(!row)return null;
+ const x=rsetOf(a,row[0],row[1]);return sets[key]={rules:JSON.parse(JSON.stringify(x.rules||{})),profile:x.profile||'custom'};
+}
+function setRuleMode(a,m){
+ // going to "per analyte and level" starts from the rules per analyte or per level, if there are any
+ if(m==='cell'&&rmodeOf(a)!=='all')ruleRows(a,m).forEach(([c,l])=>{const k=rkey(m,c,l);if(!a.ruleSets?.[k])(a.ruleSets||(a.ruleSets={}))[k]=JSON.parse(JSON.stringify(rsetOf(a,c,l)))});
+ a.rmode=m;
 }
 // the menu that chooses what is calculated from the first N runs
 const calcNames=a=>{const o=calcOpt(a),n=+a.n||1;return[o.ms&&(o.tot?'x̄ og total SD':'x̄ og SD'),o.rng&&(n>1?'range-grænse':'grænse for glidende range'),o.cv&&'CV %'].filter(Boolean)};
@@ -643,12 +692,15 @@ function setField(t){
  else if(f==='grp'){if(t.value==='__new'){t.value=gOf(a);return moveDlg(a.id,true)}a.grp=t.value;delete cur.shut[t.value];full=true}
  else if(['zcol','rchart','each'].includes(f))a[f]=t.checked;
  else if(f==='ron'||f==='ract'){a.rules=a.rules||{};const r=a.rules[t.dataset.k]||(a.rules[t.dataset.k]={on:false,act:'warn'});if(f==='ron'){r.on=t.checked;full=true}else r.act=t.value;a.profile='custom'}
+ else if(f==='rmode'){setRuleMode(a,t.value);full=true}
+ else if(f==='rcell'){const x=ownRules(a,t.dataset.rk);if(!x)return;const r=x.rules[t.dataset.k]||(x.rules[t.dataset.k]={on:false,act:'warn'});r.on=!!t.value;if(t.value)r.act=t.value;x.profile='custom';t.className=t.value;const p=t.closest('tr').querySelector('[data-f=rprof]');if(p)p.value='custom'}
+ else if(f==='rprof'){const x=ownRules(a,t.dataset.rk);if(!x)return;x.profile=t.value;if(PROFILES[t.value])x.rules=profRules(t.value);full=true}
  else if(f==='profile'){a.profile=t.value;if(PROFILES[t.value])a.rules=profRules(t.value);full=true}
  saveSoon(a);
  $('#alist').innerHTML=alist();
  if(full){$('#editor').innerHTML=editor(a);return}
  $('#edname').textContent=a.name;
- if(lims){$('#lims').innerHTML=limRows(a);const dd=$('#calcdd');
+ if(lims){$('#lims').innerHTML=limRows(a);if($('#rmx'))$('#rmx').innerHTML=ruleMatrix(a,rmodeOf(a));const dd=$('#calcdd');
   if(dd){const k=document.activeElement?.dataset?.f==='copt'?document.activeElement.dataset.k:'';dd.innerHTML=calcMenu(a);if(k)$(`#calcdd [data-k="${k}"]`)?.focus()}}
  $('#nav').innerHTML=navHTML();
 }
@@ -2108,7 +2160,7 @@ function explainXml(A,X,{withOv,withLog,withVba,rowColor}){
  const c0=st(1,0,0,1,true),c1=st(0,0,0,1,true),hd=st(2,F.head,0,1,true),line=(t,s)=>w.set(r++,0,t,s);
  let nc=3;const sec=(t,h)=>{nc=h.length;r++;line(t,st(3,0,0,0));h.forEach((x,i)=>w.set(r,i,x,hd));r++};
  const row=(a,b,c='',d,s=c0)=>{w.set(r,0,a,s);w.set(r,1,b,c1);if(nc>2)w.set(r,2,c,c1);if(d!=null)w.set(r,3,d,c1);r++};
- // one entry per setup; its series share the chart, determinations, rules and limits
+ // one entry per setup; its series share the chart, determinations and limits
  const sets=[...new Set(A.map(a=>a.setId))].map(id=>{const L=A.filter(a=>a.setId===id),s=L[0];return{L,s,n:+s.n||1,name:S.analytes[id]?.name||s.name,o:calcOpt(s)}});
  const multi=sets.some(x=>x.n>1),single=sets.some(x=>x.n===1),maxN=Math.max(1,...sets.map(x=>x.n)),names=l=>l.map(x=>x.name).join(', '),anyCalc=sets.some(x=>x.o.ms||x.o.rng),only=(l,t)=>l.length===sets.length?'':` Gælder ${names(l)}.`;
  const fN='Forklaring',lN='Ligning';
@@ -2147,10 +2199,12 @@ function explainXml(A,X,{withOv,withLog,withVba,rowColor}){
  if(anyCalc)row('Mørkegrå','Indkøring: de kørsler, som grænserne er beregnet ud fra. Resten er driftskørsler. Ved regelbrud er kun kørselsnummeret mørkegråt.','',null,st(1,F.base,0,1,true));
 
  // rules: only those that are on in at least one setup (R-4s needs two determinations)
- const isOn=(x,k)=>!!x.s.rules?.[k]?.on&&(k!=='R-4s'||x.n>1),used=RULES.filter(([k])=>sets.some(x=>isOn(x,k)));
+ // setups with different rules are split into their analytes, or analytes and levels
+ const sameR=l=>l.every(a=>rulesText(a.rules)===rulesText(l[0].rules)),rs=sets.flatMap(x=>sameR(x.L)?[x]:[...new Set(x.L.map(a=>a.cid))].flatMap(c=>{const l=x.L.filter(a=>a.cid===c);return sameR(l)?[{s:l[0],n:x.n,name:l[0].comp}]:l.map(a=>({s:a,n:x.n,name:a.name}))}));
+ const isOn=(x,k)=>!!x.s.rules?.[k]?.on&&(k!=='R-4s'||x.n>1),used=RULES.filter(([k])=>rs.some(x=>isOn(x,k)));
  const EQ={'1-2s':'|z| ≥ 2   (vises ikke, når 1-3s også er brudt)','1-3s':'|z| ≥ 3','2-2s':'z ≥ 2 to gange i træk   eller   z ≤ −2 to gange i træk','R-4s':'R / SD ≥ 4','4-1s':'z ≥ 1 fire gange i træk   eller   z ≤ −1 fire gange i træk','10x':'z > 0 ti gange i træk   eller   z < 0 ti gange i træk'};
  if(used.length){sec('Regler',['Regel','Udløses når',lN,'Handling']);
-  used.forEach(([k,d])=>{const g=[['Advarsel',sets.filter(x=>isOn(x,k)&&x.s.rules[k].act!=='rej')],['Afvis',sets.filter(x=>isOn(x,k)&&x.s.rules[k].act==='rej')],['Ikke i brug',sets.filter(x=>!isOn(x,k))]].filter(x=>x[1].length);
+  used.forEach(([k,d])=>{const g=[['Advarsel',rs.filter(x=>isOn(x,k)&&x.s.rules[k].act!=='rej')],['Afvis',rs.filter(x=>isOn(x,k)&&x.s.rules[k].act==='rej')],['Ikke i brug',rs.filter(x=>!isOn(x,k))]].filter(x=>x[1].length);
    row(k,d+'.',EQ[k]||'',g.length===1?g[0][0]:g.map(([t,l])=>t+': '+names(l)).join('\n'))})}
 
  // calculated limits: one section per number of runs; each equation is written once and names its setups when it does not apply to all of them
@@ -2250,12 +2304,15 @@ function buildXlsx(opt={}){
  SH.forEach(S_=>{
   const name=S_.name,sw=sheetW(X.len),cfs=[],dvs=[],names=[],q=`'${name.replace(/'/g,"''")}'`;let pr=1,anchors='',drels='',nch=0;
   const P=()=>pr++;
-  const sR=S_.list[0],R=sR.rules||{},on=k=>R[k]&&R[k].on;
-  sw.set(8,0,`${CHARTS[sR.chart]?.[0]} · ${+sR.n||1} bestemmelse(r) pr. kørsel · ${sR.lim==='calc'&&(calcOpt(sR).ms||+sR.n>1)?calcNames(sR).filter(x=>x!=='grænse for glidende range').join(', ')+' beregnet af de første '+(sR.calcN||20)+' kørsler'+(calcOpt(sR).ms?'':', fast target'):'fast target'} · Regler: ${RULES.filter(([k])=>on(k)).map(([k])=>k+(R[k].act==='rej'?' afvis':' advarsel')).join(', ')||'ingen'} · Target, SD${(+sR.n||1)>1?' og range-grænse':''} (gule felter) kan rettes · Nye kørsler ${withVba?'indtastes med knappen "Indtast QC-resultater" eller ':''}skrives direkte i tabellen`,st(4,0,0,0));
+  const sR=S_.list[0],sameR=S_.list.every(a=>rulesText(a.rules)===rulesText(sR.rules));
+  sw.set(8,0,`${CHARTS[sR.chart]?.[0]} · ${+sR.n||1} bestemmelse(r) pr. kørsel · ${sR.lim==='calc'&&(calcOpt(sR).ms||+sR.n>1)?calcNames(sR).filter(x=>x!=='grænse for glidende range').join(', ')+' beregnet af de første '+(sR.calcN||20)+' kørsler'+(calcOpt(sR).ms?'':', fast target'):'fast target'} · Regler: ${sameR?rulesText(sR.rules):'forskellige for niveauerne, se under hver overskrift'} · Target, SD${(+sR.n||1)>1?' og range-grænse':''} (gule felter) kan rettes · Nye kørsler ${withVba?'indtastes med knappen "Indtast QC-resultater" eller ':''}skrives direkte i tabellen`,st(4,0,0,0));
   const hideCols=[];
   S_.list.forEach(a=>{
    const ev=EV[a.id],O=ev.out,L=ev.L,d=a.dec??2,sec=secData(a,ev),g=G[a.id];
    const{n,b,cNo,cD,cT,cI,cB,cM,cZ,cR,cRule,cSt,cC,end,cH,r0,rN,rE}=g,k=g.k+1;
+   // the levels of a sheet can have different rules; they are then written below each level's title
+   const R=a.rules||{},on=k=>R[k]&&R[k].on;
+   if(!sameR){for(let c=b;c<end;c++)sw.set(2,c,c===b?'Regler: '+rulesText(R):'',st(4,0,0,0));sw.merge(2,b,end-1)}
    const fT=st(3,LVF[g.k%4],0,0),lab=st(1,LVT[g.k%4]),val=st(0,LVT[g.k%4]),yel=st(1,F.yel,nfD(d+1)),num_=st(0,LVT[g.k%4],nfD(d+1)),hd=st(1,LVF[g.k%4]);
    const T=`$${colL(b+5)}$3`,SD=`$${colL(b+5)}$4`,RL=`$${colL(b+5)}$5`,tb=n>1?b+7:b+6;
    // title + info block
@@ -2318,7 +2375,7 @@ function buildXlsx(opt={}){
     sw.set(r,cH+9,o&&o.st==='rej'?o.mean:null,hs,`IF(${StC}${r}="Afvist",${M}${r},NA())`);
     sw.set(r,cH+10,o&&sv!=null&&sv>ucl?sv:null,hs,`IF(AND(ISNUMBER(${SC}${r}),ISNUMBER(${UC}${r})),IF(${SC}${r}>${UC}${r},${SC}${r},NA()),NA())`)};
    // the live rule and status formulas of a row (also used for the rows of new runs)
-   const ruleF=r=>{const c=conds(r),z=`${Zm}${r}`;
+   const ruleF=r=>{const c=conds(r).sort((x,y)=>(R[y[0]].act==='rej')-(R[x[0]].act==='rej')),z=`${Zm}${r}`;
     const rej=c.filter(([k])=>R[k].act==='rej').map(x=>x[1]),warn=c.filter(([k])=>R[k].act!=='rej').map(x=>x[1]);
     return[c.length?`IF(${z}="","",SUBSTITUTE(TRIM(${c.map(([k,f])=>`IF(${f},"${k} ","")`).join('&')})," ",", "))`:'""',`IF(${z}="","",IF(${orF(rej)},"Afvist",IF(${orF(warn)},"Advarsel","OK")))`]};
    const noF=(r,keep,no)=>`IF(COUNT(${rngOf(r)})=0,"",${keep?`IF(${keep},${no},`:''}MAX($${No}$${r0-1}:${No}${r-1})+1${keep?')':''})`;
