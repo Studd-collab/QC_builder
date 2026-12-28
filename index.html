@@ -121,6 +121,9 @@ input[type=radio],input[type=checkbox]{accent-color:var(--acc);margin:0;width:16
 .sec>b,legend{font-size:14px;font-weight:600;padding:0}
 fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.lvx th,.lvx td{text-align:center;padding:4px 10px}
+.lvx th:first-child,.lvx td:first-child{text-align:left}
+.lvx label{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:34px;cursor:pointer}
 #rmx{container-type:inline-size}
 .rmx{table-layout:fixed}
 .rmx th,.rmx td{padding:8px 3px}
@@ -330,6 +333,9 @@ function norm(a){
 function ensureNorm(a){if(!(Array.isArray(a.comps)&&a.comps.length))Object.assign(a,norm(a));a.cells=a.cells||{};return a}
 const cellKey=(c,l)=>c.id+'_'+l.id;
 const sidOf=(a,c,l)=>a.cells?.[cellKey(c,l)]?.sid||a.id+'.'+c.id+'.'+l.id;
+// a level can be switched off for an analyte (cells[..].off); its runs stay stored and come back when it is switched on again
+const hasLv=(a,c,l)=>!a.cells?.[cellKey(c,l)]?.off;
+const allRuns=(a,f=()=>true)=>a.comps.flatMap(c=>a.levels.filter(l=>f(c,l)).flatMap(l=>runsOf(sidOf(a,c,l))));
 const serName=(a,c,l)=>{const cn=c.name||a.name||'Analyt';return a.levels.length>1||l.name?cn+' – '+(l.name||'Niveau'):cn};
 // QC rules: shared by the whole setup (a.rules), or own rules per analyte, per level or per analyte and level (a.rmode, a.ruleSets);
 // an analyte or level without its own rules uses the shared ones
@@ -341,8 +347,8 @@ const rulesText=R=>RULES.filter(([k])=>R?.[k]?.on).map(([k])=>k+(R[k].act==='rej
 let serC=null;const dirty=()=>{serC=null};
 function serAll(){
  if(serC)return serC;const list=[],map={};
- setups().forEach(a0=>{const a=norm(a0);a.comps.forEach(c=>a.levels.forEach(l=>{const x=a.cells?.[cellKey(c,l)]||{},id=sidOf(a,c,l);
-  const s={id,setId:a.id,cid:c.id,lid:l.id,grp:a.grp,name:serName(a,c,l),comp:c.name||a.name,level:l.name,unit:c.unit||'',dec:c.dec??2,lot:x.lot||'',mean:x.mean??null,sd:x.sd??null,rlim:x.rlim??null,codes:x.codes||'',chart:a.chart,n:a.n,lim:a.lim,calcN:a.calcN,calcOpt:a.calcOpt,zcol:a.zcol,rchart:a.rchart,each:a.each,...rsetOf(a,c,l)};
+ setups().forEach(a0=>{const a=norm(a0);a.comps.forEach(c=>a.levels.forEach((l,li)=>{if(!hasLv(a,c,l))return;const x=a.cells?.[cellKey(c,l)]||{},id=sidOf(a,c,l);
+  const s={id,setId:a.id,cid:c.id,lid:l.id,li,grp:a.grp,name:serName(a,c,l),comp:c.name||a.name,level:l.name,unit:c.unit||'',dec:c.dec??2,lot:x.lot||'',mean:x.mean??null,sd:x.sd??null,rlim:x.rlim??null,codes:x.codes||'',chart:a.chart,n:a.n,lim:a.lim,calcN:a.calcN,calcOpt:a.calcOpt,zcol:a.zcol,rchart:a.rchart,each:a.each,...rsetOf(a,c,l)};
   list.push(s);map[id]=s}))});
  return serC={list,map};
 }
@@ -579,7 +585,7 @@ function editor(a0){
  const one=a.comps.length===1;
  const comps=a.comps.map(c=>`<tr><td><input data-cf="name" data-ci="${esc(c.id)}" value="${esc(c.name)}" placeholder="${esc(one?a.name:'fx PBG')}" aria-label="Analytnavn" style="min-width:120px"></td><td><input data-cf="unit" data-ci="${esc(c.id)}" value="${esc(c.unit)}" placeholder="fx µmol/L" aria-label="Enhed for ${esc(c.name||a.name)}" style="width:96px"></td><td><select data-cf="dec" data-ci="${esc(c.id)}" aria-label="Decimaler for ${esc(c.name||a.name)}">${[0,1,2,3,4].map(n=>`<option${+(c.dec??2)===n?' selected':''}>${n}</option>`).join('')}</select></td><td>${one?'':`<button class="ico" data-act="cdel" data-id="${esc(c.id)}" title="Fjern analyt" aria-label="Fjern ${esc(c.name||'analyt')}">${BIN}</button>`}</td></tr>`).join('');
  const levels=a.levels.map((l,i)=>`<tr><td><input data-lf="name" data-li="${esc(l.id)}" value="${esc(l.name)}" placeholder="Niveau ${i+1}" aria-label="Navn på niveau ${i+1}"></td><td>${a.levels.length>1?`<button class="ico" data-act="ldel" data-id="${esc(l.id)}" title="Fjern niveau" aria-label="Fjern ${esc(l.name||'niveau')}">${BIN}</button>`:''}</td></tr>`).join('');
- return `<div class="row" style="justify-content:space-between"><h2 style="font-size:18px" id="edname">${esc(a.name)}</h2><span class="hint">${a.comps.length} ${a.comps.length===1?'analyt':'analytter'} × ${a.levels.length} ${a.levels.length===1?'niveau':'niveauer'} = <b style="color:var(--ink)">${ss.length} kontrolkort</b></span></div>
+ return `<div class="row" style="justify-content:space-between"><h2 style="font-size:18px" id="edname">${esc(a.name)}</h2><span class="hint">${a.comps.length} ${a.comps.length===1?'analyt':'analytter'}${ss.length===a.comps.length*a.levels.length?' × ':', '}${a.levels.length} ${a.levels.length===1?'niveau':'niveauer'}${ss.length===a.comps.length*a.levels.length?' = ':': '}<b style="color:var(--ink)">${ss.length} kontrolkort</b></span></div>
  <div class="g4">
   <label class="f span2">Mappe (laboratorium)<select id="f-grp" data-f="grp">${gOf(a)?'':'<option value="" selected>Uden mappe – vælg en</option>'}${gTree().map(([g])=>`<option value="${esc(g.id)}"${g.id===gOf(a)?' selected':''}>${esc(gPath(g.id))}</option>`).join('')}<option value="__new">+ Ny mappe…</option></select></label>
   <label class="f span2">Navn (fx ALA/PBG)<input id="f-name" data-f="name" value="${esc(a.name)}"></label>
@@ -592,6 +598,7 @@ function editor(a0){
    <div class="box"><table><thead><tr><th>Niveau</th><th><span style="position:absolute;left:-9999px">Fjern</span></th></tr></thead><tbody>${levels}</tbody></table></div>
    <div><button class="btn sm" data-act="ladd">+ Tilføj niveau</button></div></div>
  </div>
+ ${a.comps.length>1&&a.levels.length>1?`<div id="lvx">${lvMatrix(a)}</div>`:''}
  <fieldset><legend>Korttype</legend><div class="opts">${Object.entries(CHARTS).map(([k,[t,d]])=>`<label class="opt"><span><input type="radio" name="ct" data-f="chart" value="${k}" ${a.chart===k?'checked':''}>${t}</span><small>${d}</small></label>`).join('')}</div></fieldset>
  <div class="g2">
   <div class="sec"><b>Bestemmelser pr. kørsel</b>
@@ -623,8 +630,13 @@ function editor(a0){
  </div>`;
 }
 const profOpts=p=>Object.entries(PROFILES).map(([k,[t]])=>`<option value="${k}"${p===k?' selected':''}>${t}</option>`).join('')+`<option value="custom"${p==='custom'?' selected':''}>Brugerdefineret</option>`;
+// which levels each analyte has
+function lvMatrix(a){
+ return `<div class="sec"><b>Hvilke niveauer har hver analyt?</b><span class="hint">Fjern fluebenet, hvis en analyt ikke skal have niveauet. Så får den ikke kort, indtastning eller Excel-kolonner for det.</span>
+  <div class="box scroll"><table class="lvx"><thead><tr><th>Analyt</th>${a.levels.map((l,i)=>`<th>${esc(l.name||'Niveau '+(i+1))}</th>`).join('')}</tr></thead><tbody>${a.comps.map(c=>`<tr><td><b>${esc(c.name||a.name)}</b></td>${a.levels.map((l,i)=>`<td><label><input type="checkbox" data-f="haslv" data-ci="${esc(c.id)}" data-li="${esc(l.id)}" ${hasLv(a,c,l)?'checked':''} aria-label="${esc((c.name||a.name)+' har '+(l.name||'niveau '+(i+1)))}"></label></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+}
 // one row per analyte and/or level, one column per rule: each cell is off, warning or reject
-const ruleRows=(a,m)=>m==='comp'?a.comps.map(c=>[c,a.levels[0],c.name||a.name]):m==='level'?a.levels.map((l,i)=>[a.comps[0],l,l.name||'Niveau '+(i+1)]):a.comps.flatMap(c=>a.levels.map((l,i)=>[c,l,(c.name||a.name)+' – '+(l.name||'Niveau '+(i+1))]));
+const ruleRows=(a,m)=>m==='comp'?a.comps.map(c=>[c,a.levels[0],c.name||a.name]):m==='level'?a.levels.map((l,i)=>[a.comps[0],l,l.name||'Niveau '+(i+1)]):a.comps.flatMap(c=>a.levels.map((l,i)=>[c,l,(c.name||a.name)+' – '+(l.name||'Niveau '+(i+1))]).filter(([c,l])=>hasLv(a,c,l)));
 function ruleMatrix(a,m){
  return `<div class="box scroll"><table class="rmx"><thead><tr><th>${m==='comp'?'Analyt':m==='level'?'Niveau':'Analyt, niveau'} og profil</th>${RULES.map(([k,d])=>`<th title="${d}">${k}</th>`).join('')}</tr></thead><tbody>${ruleRows(a,m).map(([c,l,t])=>{const x=rsetOf(a,c,l),key=esc(rkey(m,c,l));
   return `<tr><td><b>${esc(t)}</b><select data-f="rprof" data-rk="${key}" aria-label="Profil for ${esc(t)}">${profOpts(x.profile)}</select></td>${RULES.map(([k])=>{const r=x.rules?.[k],v=r?.on?r.act==='rej'?'rej':'warn':'';return `<td data-k="${k}"><select class="${v}" data-f="rcell" data-rk="${key}" data-k="${k}" aria-label="${k} for ${esc(t)}"><option value="">Fra</option><option value="warn"${v==='warn'?' selected':''}>Advarsel</option><option value="rej"${v==='rej'?' selected':''}>Afvis</option></select></td>`}).join('')}</tr>`}).join('')}</tbody></table></div>
@@ -638,7 +650,7 @@ function ownRules(a,key){
 }
 function setRuleMode(a,m){
  // going to "per analyte and level" starts from the rules per analyte or per level, if there are any
- if(m==='cell'&&rmodeOf(a)!=='all')ruleRows(a,m).forEach(([c,l])=>{const k=rkey(m,c,l);if(!a.ruleSets?.[k])(a.ruleSets||(a.ruleSets={}))[k]=JSON.parse(JSON.stringify(rsetOf(a,c,l)))});
+ if(m==='cell'&&rmodeOf(a)!=='all')a.comps.flatMap(c=>a.levels.map(l=>[c,l])).forEach(([c,l])=>{const k=rkey(m,c,l);if(!a.ruleSets?.[k])(a.ruleSets||(a.ruleSets={}))[k]=JSON.parse(JSON.stringify(rsetOf(a,c,l)))});
  a.rmode=m;
 }
 // the menu that chooses what is calculated from the first N runs
@@ -654,7 +666,7 @@ function calcMenu(a){
 }
 function limRows(a){
  const co=calcOpt(a),calc=co.ms;
- return a.comps.map(c=>a.levels.map((l,i)=>{let x=a.cells?.[cellKey(c,l)]||{};const d=c.dec??2,s=SA(sidOf(a,c,l)),k=esc(c.id)+'" data-li="'+esc(l.id);
+ return a.comps.map(c=>a.levels.filter(l=>hasLv(a,c,l)).map((l,i)=>{let x=a.cells?.[cellKey(c,l)]||{};const d=c.dec??2,s=SA(sidOf(a,c,l)),k=esc(c.id)+'" data-li="'+esc(l.id);
   // calculated values are shown in the locked fields; typed ones are kept and come back with "Fast target"
   if(s&&(co.ms||co.rng)){const rr=runsOf(s.id),L=co.ms?limitsOf(s,rr):null,q=(v,p)=>isFinite(v)?+v.toFixed(p):null;x={...x};if(co.ms){x.mean=q(L?.m??NaN,d+1);x.sd=q(L?.s??NaN,d+1)}if(co.rng)x.rlim=q(rlimOf(s,rr),d+1)}
   return `<tr><td>${i===0?`<b>${esc(c.name||a.name)}</b>`:''}</td><td>${esc(l.name||'–')}</td>
@@ -682,6 +694,11 @@ function setField(t){
   if(xf==='mean'||xf==='sd'||xf==='rlim'){const v=num(t.value);x[xf]=isFinite(v)?v:null}else x[xf]=t.value;
   saveSoon(a);const s=SA(sidOf(a,c,l)),el=$('#lr-'+CSS.escape(c.id)+'-'+CSS.escape(l.id));if(el&&s)el.textContent=limShort(s);
   $('#alist').innerHTML=alist();return}
+ else if(f==='haslv'){const c=a.comps.find(x=>x.id===t.dataset.ci),l=a.levels.find(x=>x.id===t.dataset.li);if(!c||!l)return;
+  const k=cellKey(c,l),x=a.cells[k]||(a.cells[k]={}),n=runsOf(sidOf(a,c,l)).length,nm=c.name||a.name;
+  if(!t.checked&&a.levels.filter(y=>hasLv(a,c,y)).length<2){t.checked=true;return toast(nm+' skal have mindst ét niveau.')}
+  if(t.checked)delete x.off;else{x.off=true;if(n)toast(`${nm} – ${l.name||'niveauet'}: ${n} ${n===1?'kørsel er skjult':'kørsler er skjult'}, men ikke slettet. Sæt fluebenet igen for at få ${n===1?'den':'dem'} tilbage.`)}
+  full=true}
  else if(f==='name'){a.name=t.value;lims=true}
  else if(f==='calcN'){const v=parseInt(t.value,10);if(v>=2){a.calcN=v;lims=true}}
  else if(f==='copt'){const o={ms:true,rng:false,tot:false,cv:false,...(a.calcOpt||{}),[t.dataset.k]:t.checked};
@@ -700,7 +717,7 @@ function setField(t){
  $('#alist').innerHTML=alist();
  if(full){$('#editor').innerHTML=editor(a);return}
  $('#edname').textContent=a.name;
- if(lims){$('#lims').innerHTML=limRows(a);if($('#rmx'))$('#rmx').innerHTML=ruleMatrix(a,rmodeOf(a));const dd=$('#calcdd');
+ if(lims){$('#lims').innerHTML=limRows(a);if($('#lvx'))$('#lvx').innerHTML=lvMatrix(a);if($('#rmx'))$('#rmx').innerHTML=ruleMatrix(a,rmodeOf(a));const dd=$('#calcdd');
   if(dd){const k=document.activeElement?.dataset?.f==='copt'?document.activeElement.dataset.k:'';dd.innerHTML=calcMenu(a);if(k)$(`#calcdd [data-k="${k}"]`)?.focus()}}
  $('#nav').innerHTML=navHTML();
 }
@@ -716,7 +733,8 @@ function addPart(kind){
 function delPart(kind,pid){
  const a=S.analytes[cur.aid];if(!a)return;ensureNorm(a);
  const p=a[kind].find(x=>x.id===pid);if(!p||a[kind].length<2)return;
- const ss=serOf(a.id).filter(s=>(kind==='comps'?s.cid:s.lid)===pid),runs=ss.flatMap(s=>runsOf(s.id));
+ if(kind==='levels'){const c=a.comps.find(c=>a.levels.every(l=>(l.id===pid)===hasLv(a,c,l)));if(c)return toast(`${c.name||a.name} har kun dette niveau. Vælg først et andet niveau til den.`)}
+ const runs=allRuns(a,(c,l)=>(kind==='comps'?c.id:l.id)===pid);
  const nm=kind==='comps'?(p.name||a.name):(p.name||'niveauet');
  confirmDlg(kind==='comps'?'Fjern analyt?':'Fjern niveau?',`<p>${esc(nm)} fjernes fra ${esc(a.name)}${runs.length?`, og ${runs.length} ${runs.length===1?'kørsel':'kørsler'} slettes`:''}. QC-loggen bevares.${runs.length?' Det kan ikke fortrydes.':''}</p>`,'Fjern',()=>{
   runs.forEach(r=>del('runs',r.id));a[kind]=a[kind].filter(x=>x.id!==pid);
@@ -2313,14 +2331,14 @@ function buildXlsx(opt={}){
    // the levels of a sheet can have different rules; they are then written below each level's title
    const R=a.rules||{},on=k=>R[k]&&R[k].on;
    if(!sameR){for(let c=b;c<end;c++)sw.set(2,c,c===b?'Regler: '+rulesText(R):'',st(4,0,0,0));sw.merge(2,b,end-1)}
-   const fT=st(3,LVF[g.k%4],0,0),lab=st(1,LVT[g.k%4]),val=st(0,LVT[g.k%4]),yel=st(1,F.yel,nfD(d+1)),num_=st(0,LVT[g.k%4],nfD(d+1)),hd=st(1,LVF[g.k%4]);
+   const fT=st(3,LVF[a.li%4],0,0),lab=st(1,LVT[a.li%4]),val=st(0,LVT[a.li%4]),yel=st(1,F.yel,nfD(d+1)),num_=st(0,LVT[a.li%4],nfD(d+1)),hd=st(1,LVF[a.li%4]);
    const T=`$${colL(b+5)}$3`,SD=`$${colL(b+5)}$4`,RL=`$${colL(b+5)}$5`,tb=n>1?b+7:b+6;
    // title + info block
    for(let c=b;c<end;c++)sw.set(1,c,c===b?a.name:'',fT);sw.merge(1,b,end-1);
    sw.set(3,b+1,'Lot',lab);sw.set(3,b+2,a.lot||'',val);sw.set(4,b+1,'Enhed',lab);sw.set(4,b+2,a.unit||'',val);sw.set(5,b+1,'Niveau',lab);sw.set(5,b+2,a.level||'',val);
    sw.set(3,b+4,'Target (x̄)',lab);sw.set(3,b+5,L?L.m:null,yel);
    sw.set(4,b+4,'SD',lab);sw.set(4,b+5,L?L.s:null,yel);
-   const rl=rlimOf(a,runsOf(a.id));if(calcOpt(a).cv){sw.set(6,b+4,'CV %',lab);sw.set(6,b+5,isFinite(cvOf(L))?cvOf(L):null,st(0,LVT[g.k%4],NF.d1),`IFERROR(IF(OR(${T}<=0,${SD}=""),"",${SD}/${T}*100),"")`)}
+   const rl=rlimOf(a,runsOf(a.id));if(calcOpt(a).cv){sw.set(6,b+4,'CV %',lab);sw.set(6,b+5,isFinite(cvOf(L))?cvOf(L):null,st(0,LVT[a.li%4],NF.d1),`IFERROR(IF(OR(${T}<=0,${SD}=""),"",${SD}/${T}*100),"")`)}
    if(n>1){sw.set(5,b+4,'Range-grænse',lab);sw.set(5,b+5,isFinite(rl)?rl:null,yel)}
    sw.set(3,tb,'',lab);sw.set(3,tb+1,'(−SD)',lab);sw.set(3,tb+2,'(+SD)',lab);
    [[2,4],[3,5]].forEach(([m,r])=>{sw.set(r,tb,'± '+m+' SD',lab);sw.set(r,tb+1,L?L.m-m*L.s:null,num_,`IF(${SD}="","",${T}-${m}*${SD})`);sw.set(r,tb+2,L?L.m+m*L.s:null,num_,`IF(${SD}="","",${T}+${m}*${SD})`)});
@@ -2615,7 +2633,7 @@ document.addEventListener('click',e=>{
  if(act==='sel'){cur.aid=id;render();return}
  if(act==='kort'){cur.kid=id;go('kort');render();return}
  if(act==='edit'){cur.aid=SA(id)?.setId||id;go('analytter');return}
- if(act==='delA'){const a=S.analytes[id];if(!a)return;const ss=serOf(id),runs=ss.flatMap(s=>runsOf(s.id));return confirmDlg('Slet analyt?',`<p>${esc(a.name)}${ss.length>1?` (${ss.length} kontrolkort)`:''} og ${runs.length} ${runs.length===1?'kørsel':'kørsler'} slettes. QC-loggen bevares. Det kan ikke fortrydes.</p>`,'Slet analyt',()=>{runs.forEach(r=>del('runs',r.id));del('analytes',id);cur.aid=null;render()},true)}
+ if(act==='delA'){const a=S.analytes[id];if(!a)return;const ss=serOf(id),runs=allRuns(norm(a));return confirmDlg('Slet analyt?',`<p>${esc(a.name)}${ss.length>1?` (${ss.length} kontrolkort)`:''} og ${runs.length} ${runs.length===1?'kørsel':'kørsler'} slettes. QC-loggen bevares. Det kan ikke fortrydes.</p>`,'Slet analyt',()=>{runs.forEach(r=>del('runs',r.id));del('analytes',id);cur.aid=null;render()},true)}
  if(act==='cadd'||act==='ladd')return addPart(act==='cadd'?'comps':'levels');
  if(act==='cdel'||act==='ldel')return delPart(act==='cdel'?'comps':'levels',id);
  if(act==='delR'){const r=S.runs[id];const a=SA(r.aid);return confirmDlg('Slet kørsel?',`<p>Kørsel ${esc(r.no)} for ${esc(a?.name)} (${esc(dDK(r.date))}) slettes. Det kan ikke fortrydes.</p>`,'Slet kørsel',()=>{del('runs',id);render()},true)}
